@@ -5,12 +5,7 @@ import { recordOrderEvent } from '../orders/order-events.js';
 import { enqueueOutboxMessage } from '../outbox/outbox.js';
 import type { PaymentGateway } from '../payments/payment-gateway.js';
 
-/**
- * Step 1 (API, synchronous): accept the refund request. Full refunds only (brief §7.4).
- * Idempotent: asking again for an order that is already being refunded returns the same refund.
- * The actual (simulated) provider call happens asynchronously in the worker — like a real PSP,
- * where refunds are not instant and can fail transiently.
- */
+// API side: only records the request. The provider call happens in the worker (processRefund).
 export async function requestRefund(db: Database, orderId: string): Promise<{ refundId: string; created: boolean }> {
   return db.transaction().execute(async (tx) => {
     const order = await tx.selectFrom('orders').selectAll().where('id', '=', orderId).forUpdate().executeTakeFirst();
@@ -38,14 +33,10 @@ export async function requestRefund(db: Database, orderId: string): Promise<{ re
   });
 }
 
-/**
- * Step 2 (worker): execute the refund with the (simulated) payment provider.
- * Throwing makes the outbox retry with backoff. The provider call uses the refund id as an
- * idempotency key, so a retry after a crash can never refund twice.
- */
+// Worker side. Throwing = outbox retries later; refund id is the provider idempotency key.
 export async function processRefund(db: Database, gateway: PaymentGateway, refundId: string): Promise<void> {
   const refund = await db.selectFrom('refunds').selectAll().where('id', '=', refundId).executeTakeFirst();
-  if (!refund || refund.status === 'succeeded') return; // already done — at-least-once delivery
+  if (!refund || refund.status === 'succeeded') return; // already processed (redelivery)
 
   const { providerReference } = await gateway.refund({
     idempotencyKey: refund.id,
@@ -68,7 +59,7 @@ export async function processRefund(db: Database, gateway: PaymentGateway, refun
       .where('id', '=', refund.order_id)
       .returning(['customer_id'])
       .executeTakeFirstOrThrow();
-    // A refunded order no longer counts as completed. Stock is NOT restocked automatically (see docs/DECISIONS.md).
+    // no automatic restock, see docs/DECISIONS.md
     await tx
       .updateTable('customers')
       .set({ completed_orders_count: sql`GREATEST(completed_orders_count - 1, 0)` })

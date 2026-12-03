@@ -1,4 +1,3 @@
-/** A business-rule violation that should be shown to the customer (4xx), never a 500. */
 export class AppError extends Error {
   constructor(
     public readonly code: string,

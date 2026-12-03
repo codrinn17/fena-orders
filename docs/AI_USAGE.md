@@ -1,62 +1,64 @@
-# AI-assisted development
+# How I used AI
 
-I used **Claude (Anthropic, Opus model)** throughout, as an engineering partner working inside a sandbox with a shell, a PostgreSQL instance and a headless browser. I owned the scope, the priorities and the final decisions. The AI did most of the typing, the research legwork and the first-pass reviews. Everything below comes from the actual working session.
+I worked with Claude (Anthropic) in a sandbox where it could run a shell, a Postgres instance and a headless browser. It wrote most of the code and did most of the legwork. I set the order of work, the constraints, and the things I wasn't willing to accept. Below are real examples from the session; my prompts were in Romanian, so they're translated here.
 
-## 1. Analysing the requirements and planning
+## Requirements first
 
-Before any code, I asked for a line-by-line analysis of the brief and no building until it was done:
+Before any code I asked for a full pass over the brief:
 
-> *"Before anything else, analyse that entire PDF thoroughly so everything is perfect."* (translated from Romanian)
+> "Before anything else, go through the whole PDF in detail so everything is right."
 
-The analysis mapped every section to concrete work. The most useful findings:
+Three things from that pass changed the solution:
 
-- **The initial data was missing.** §6 says customers and products are "provided as initial data", but the PDF only describes their structure. I confirmed I'd received nothing else. Decision: seed data in exactly the brief's structure, validated by a Zod schema, so the real file can be dropped in.
-- **Hidden rules in the existing data structures.**
-  - `completedOrdersCount` / `abandonedOrdersCount` should be maintained by the Orders module.
-  - The optional `priceList` fields mean some products can't be bought in some currencies.
-  - `allowSellingWhenOutOfStock` implies backorders.
-  - Coupon `category: null` vs a product's `category: null` needs a rule.
-- **The edge case that matters most:** a payment arriving at the same moment as expiry. That shaped the locking design and became a dedicated test.
-- Each §5 infrastructure bullet (multiple instances, restarts, independent work…) was mapped to a specific mechanism. That mapping is the table in `ARCHITECTURE.md`.
+- **The seed data wasn't in the PDF.** The brief says it's provided, but only the structure is described. I checked that I hadn't received anything else, then went with a seed file in exactly the brief's format, validated on load, so the real data can replace it.
+- **The existing data structures hint at rules.**
+  - `completedOrdersCount` and `abandonedOrdersCount` should be kept up to date by this module.
+  - The optional currency prices mean some products can't be sold in some currencies.
+  - `allowSellingWhenOutOfStock` means backorders.
+- **The riskiest edge case is a payment arriving as the order expires.** That decided the locking design and got its own test.
 
-## 2. Research
+## Research
 
-- **VAT rates:** checked against current sources rather than memory. UK standard rate 20% (gov.uk), Ireland 23% (revenue.ie and others, including the July 2026 reduced-rate changes, which don't affect the standard rate).
-- **Discounts and rounding:** HMRC guidance says VAT is charged on the discounted price, and that line-level rounding is acceptable when applied consistently. This became the pricing order and the "totals = sum of lines" rule.
-- **Queue design:** the first plan was `pg-boss` (a Postgres job queue). While designing the payment flow I switched to a **transactional outbox plus a polling expiry job**. With pg-boss, the message is still published after the order is committed, which is the dual-write problem. The outbox commits the state change and the side effect in one transaction, needs no extra dependency, and is easy to explain. The reasoning is in `ARCHITECTURE.md`.
+- **VAT rates:** checked against current sources (gov.uk and revenue.ie) instead of being taken from memory.
+- **HMRC guidance:** VAT is charged on the discounted price, and rounding per line is acceptable if it's applied consistently.
+- **Queue design:** the first plan used `pg-boss`. While working through the payment flow I switched to a transactional outbox, because publishing a job after the commit can lose it if the process dies in between. The outbox avoids that and removes a dependency.
 
-## 3. Implementation
+## Building and checking
 
-The AI generated the code module by module in the order I agreed:
+The work went module by module, roughly in commit order:
 
-1. schema and constraints
-2. pure pricing with unit tests
-3. order creation, payments and expiry
+1. schema
+2. pricing with unit tests
+3. orders, payments and expiry
 4. outbox and refunds
 5. integration tests
 6. UI
 7. docs
 
-Commits follow those stages. Example of the kind of instruction that drove it:
+An example of the kind of instruction behind it:
 
-> *"Stock must not depend on read-then-write; two customers buying the last unit at the same time → exactly one wins. Prove it with a test against the real database, not mocks."*
+> "Two customers buying the last unit at the same time must give exactly one order. Prove it against the real database, not with mocks."
 
-## 4. Reviewing and validating
+Checks I asked for along the way:
 
-- **Tests on a real PostgreSQL**, including concurrency scenarios: last unit, same coupon, double click, payment vs expiry race, parallel workers. The race tests were rerun 5× to check for flakiness.
-- **A scripted browser run** (Playwright) through the whole flow on desktop and on a 390 px mobile viewport: shop → checkout → failed then successful payment → email → refund → expiry → email failure at 100% → recovery. It checked for horizontal overflow and console errors and took screenshots, which I reviewed.
+- integration tests on Postgres, with the race tests run five times in a row to look for flakiness;
+- a scripted browser run through the whole flow, at desktop size and at 390 px wide, checking for console errors and horizontal scrolling;
+- a clean clone, install, test and build, to make sure the setup instructions actually work.
 
-## 5. Issues found and corrected
+## Things that were caught and fixed
 
-| Issue | How it was caught | Fix |
-|---|---|---|
-| An email with surrounding spaces (`"  ALICE@Example.co.uk "`) was rejected, because validation ran before trimming | Integration test failed | Trim first, then validate |
-| Kysely 0.29 moved `Migrator` to `kysely/migration` | Typecheck failed | Updated the import |
-| The root script was called `pnpm setup`, which is a built-in pnpm command, so it would never run | Review of the setup instructions | Renamed to `pnpm db:setup` |
-| E2E script selectors matched `100%` when looking for `0%` | Browser run failed | Exact-match selectors (test-only issue) |
+- An email with spaces around it (`"  ALICE@Example.co.uk "`) was rejected, because validation ran before trimming. A test caught it.
+- Kysely 0.29 moved `Migrator` to `kysely/migration`. The typecheck caught it.
+- The root script was called `pnpm setup`, which is a built-in pnpm command, so it would never have run. Spotted while reviewing the setup steps and renamed to `db:setup`.
+- **My own review:** after the first full version I said it read too much like AI output.
+  - The docs were long and full of tables and bold text.
+  - The code had a comment on nearly every function.
+  - The UI looked like a generic template.
 
-## What I did not delegate
+  The docs were rewritten shorter, the comments were cut back to the "why" that isn't obvious, and the shop got its own look.
 
-- Business assumptions (`DECISIONS.md`). Each one is a product decision I'm accountable for: single-use coupons, no automatic restock on refund, VAT on the discounted price, and the rest.
-- What to leave out: auth, real PSP and webhooks, partial refunds. These are documented as limitations, not hidden.
-- Final review of the code and docs before submission.
+## What stayed with me
+
+- The business assumptions in `DECISIONS.md`. Those are product calls, and I'm the one answering for them.
+- What was left out: auth, a real payment provider, partial refunds.
+- The final review before sending.

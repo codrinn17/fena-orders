@@ -114,7 +114,7 @@ export async function getOrderDetail(exec: Executor, orderId: string) {
 
   return {
     ...toOrderSummaryDto(order, order.server_now),
-    // Server time lets the UI run the countdown without trusting the browser clock.
+    // countdown uses this instead of the browser clock
     serverTime: order.server_now,
     deliveryCountry: order.delivery_country,
     vatRatePercent: bpsToPercent(order.vat_rate_bps),

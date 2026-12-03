@@ -7,10 +7,7 @@ export interface Logger {
   error(obj: object, msg?: string): void;
 }
 
-/**
- * Runs a task forever at a fixed interval, never overlapping with itself.
- * Errors are logged and the loop continues (e.g. the database is briefly unavailable).
- */
+// Never overlaps with itself; errors are logged and the loop keeps going.
 export function startLoop(name: string, intervalMs: number, task: () => Promise<void>, log: Logger) {
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
@@ -25,7 +22,6 @@ export function startLoop(name: string, intervalMs: number, task: () => Promise<
   timer = setTimeout(tick, 0);
 
   return {
-    /** Graceful stop: no new iterations, wait for the current one to finish. */
     async stop() {
       stopped = true;
       clearTimeout(timer);

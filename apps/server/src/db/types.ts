@@ -27,7 +27,6 @@ export interface DiscountCouponsTable {
   customer_id: string;
   code: string;
   expired: boolean;
-  /** Stored as basis points (12.5% = 1250) to keep money maths integer-only. */
   discount_bps: number;
   category: Category | null;
   reserved_by_order_id: string | null;

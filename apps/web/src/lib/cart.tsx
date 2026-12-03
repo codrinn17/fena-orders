@@ -25,7 +25,7 @@ function load(): { items: CartItem[]; currency: Currency } {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {
-    /* storage unavailable – start empty */
+    /* no storage, start empty */
   }
   return { items: [], currency: 'GBP' };
 }

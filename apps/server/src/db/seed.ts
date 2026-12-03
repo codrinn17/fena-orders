@@ -5,7 +5,7 @@ import { config } from '../config.js';
 import { percentToBps } from '../domain/money.js';
 import { createDatabase, type Database } from './database.js';
 
-/** Validates the seed file against the existing Customer / Product data structures from the brief. */
+// Same shape as the Customer / Product structures in the brief.
 const category = z.enum(['furniture', 'electronics']).nullable();
 const seedSchema = z.object({
   customers: z.array(
@@ -50,7 +50,7 @@ export async function loadSeedFile(): Promise<SeedData> {
   return seedSchema.parse(JSON.parse(raw));
 }
 
-/** Wipes all data and inserts the seed. Intended for local development and tests only. */
+// Wipes everything. Dev and tests only.
 export async function seed(db: Database, data: SeedData): Promise<void> {
   await db.transaction().execute(async (tx) => {
     await sql`TRUNCATE customers, discount_coupons, products, orders, order_lines, payment_attempts, refunds,
@@ -102,7 +102,6 @@ export async function seed(db: Database, data: SeedData): Promise<void> {
   });
 }
 
-// CLI entry point: `pnpm db:seed`
 if (import.meta.url === `file://${process.argv[1]}`) {
   const db = createDatabase(config.databaseUrl, 1);
   try {

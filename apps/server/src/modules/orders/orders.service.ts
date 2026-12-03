@@ -21,11 +21,10 @@ export interface Quote {
   products: Map<string, Product>;
 }
 
-/** Same product added twice → one line with the summed quantity. */
 function mergeItems(items: OrderRequest['items']): { productId: string; quantity: number }[] {
   const merged = new Map<string, number>();
   for (const item of items) merged.set(item.productId, (merged.get(item.productId) ?? 0) + item.quantity);
-  // Sorted by id: stock rows are always locked in the same order → no deadlocks between concurrent orders.
+  // sorted so concurrent orders lock product rows in the same order (no deadlocks)
   return [...merged.entries()].map(([productId, quantity]) => ({ productId, quantity })).sort((a, b) =>
     a.productId < b.productId ? -1 : 1,
   );
@@ -39,10 +38,7 @@ export async function findCustomerByEmail(exec: Executor, email: string): Promis
     .executeTakeFirst();
 }
 
-/**
- * Validates an order request and prices it. Used both for the "review your order" preview and,
- * inside the creation transaction, for the real order — so the customer sees exactly what they will pay.
- */
+// Used by the review step and inside createOrder, so the preview and the real order can't disagree.
 export async function buildQuote(exec: Executor, request: OrderRequest): Promise<Quote> {
   const customer = await findCustomerByEmail(exec, request.email);
   if (!customer) throw Errors.customerNotFound();
@@ -105,13 +101,6 @@ async function findByIdempotencyKey(db: Database, key: string) {
   return db.selectFrom('orders').select(['id', 'customer_email']).where('idempotency_key', '=', key).executeTakeFirst();
 }
 
-/**
- * Creates an order and reserves stock + coupon atomically.
- *
- * Concurrency: stock is reserved with a conditional UPDATE (`in_stock >= qty`) — Postgres row locks
- * make two customers racing for the last unit safe: exactly one wins, the other gets OUT_OF_STOCK.
- * Idempotency: retrying with the same Idempotency-Key returns the original order instead of a duplicate.
- */
 export async function createOrder(
   db: Database,
   request: OrderRequest,
@@ -146,7 +135,7 @@ export async function createOrder(
           total_minor: pricing.totalMinor,
           status: 'pending_payment',
           payment_status: 'pending',
-          // Database clock, not the API instance clock: all instances agree on "now".
+          // DB clock, so every instance agrees on the deadline
           expires_at: sql<Date>`now() + make_interval(secs => ${config.paymentWindowSeconds})`,
           idempotency_key: idempotencyKey ?? null,
         })
@@ -155,7 +144,7 @@ export async function createOrder(
 
       for (const line of pricing.lines) {
         const product = quote.products.get(line.productId)!;
-        // Atomic reservation. Rows are updated in productId order (see mergeItems) to avoid deadlocks.
+        // conditional update: if two orders race for the last unit, only one matches
         const reserved = await tx
           .updateTable('products')
           .set({ in_stock: sql`in_stock - ${line.quantity}` })
@@ -184,14 +173,12 @@ export async function createOrder(
             net_minor: line.netMinor,
             vat_minor: line.vatMinor,
             total_minor: line.totalMinor,
-            // Units sold beyond physical stock (only possible when allowSellingWhenOutOfStock).
             backordered_quantity: Math.min(line.quantity, Math.max(0, -reserved.in_stock)),
           })
           .execute();
       }
 
       if (coupon) {
-        // Conditional claim: if another order grabbed the coupon a millisecond ago, this matches 0 rows.
         const claimed = await tx
           .updateTable('discount_coupons')
           .set({ reserved_by_order_id: order.id })
@@ -213,7 +200,7 @@ export async function createOrder(
     });
     return { orderId, created: true };
   } catch (error) {
-    // Two identical requests raced past the idempotency check: return the winner's order.
+    // same key sent twice at once: the unique index picks a winner, return its order
     if (idempotencyKey && isUniqueViolation(error, 'orders_idempotency_key_key')) {
       const existing = await findByIdempotencyKey(db, idempotencyKey);
       if (existing) return replay(existing, request);

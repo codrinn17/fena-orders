@@ -28,7 +28,7 @@ describe('payments', () => {
     expect(res.json().order).toMatchObject({ status: 'confirmed', paymentStatus: 'paid', availableActions: ['refund'] });
     expect((await customer()).completed_orders_count).toBe(before.completed_orders_count + 1);
     expect((await coupon('WELCOME10')).redeemed_at).not.toBeNull();
-    // Email is only queued — payment did not wait for it.
+    // only queued, not sent yet
     const outbox = await ctx.db.selectFrom('outbox_messages').selectAll().where('aggregate_id', '=', order.id).execute();
     expect(outbox).toMatchObject([{ type: 'order.paid', status: 'pending' }]);
     expect(await ctx.db.selectFrom('emails').selectAll().execute()).toHaveLength(0);
@@ -87,7 +87,6 @@ describe('expiry (10 minute payment window)', () => {
     expect(await stockOf('prod_oak_desk')).toBe(5);
     expect((await coupon('FURNITURE20')).reserved_by_order_id).toBeNull();
     expect((await customer()).abandoned_orders_count).toBe(before.abandoned_orders_count + 1);
-    // Running the job again is a no-op
     expect(await expireDueOrders(ctx.db)).toEqual([]);
   });
 
@@ -115,10 +114,10 @@ describe('expiry (10 minute payment window)', () => {
     expect(await expireDueOrders(ctx.db)).toEqual([]);
   });
 
-  it('race: payment and expiry at the same moment — exactly one wins, stock stays consistent', async () => {
+  it('race: payment and expiry at the same moment: exactly one wins, stock stays consistent', async () => {
     for (let i = 0; i < 10; i++) {
       const order = await createOrder([{ productId: 'prod_headphones', quantity: 1 }]);
-      // Deadline a few ms in the future so both operations hit the boundary together.
+      // deadline a few ms ahead so both hit the boundary together
       await ctx.db.updateTable('orders').set({ expires_at: sql`now() + interval '15 milliseconds'` }).where('id', '=', order.id).execute();
       await new Promise((r) => setTimeout(r, 12));
       const [payResult] = await Promise.allSettled([
@@ -129,13 +128,12 @@ describe('expiry (10 minute payment window)', () => {
       const final = await ctx.db.selectFrom('orders').select('payment_status').where('id', '=', order.id).executeTakeFirstOrThrow();
       if (payResult.status === 'fulfilled') expect(final.payment_status).toBe('paid');
       else {
-        // payment lost the race → it must have been rejected, and the order expires (now or on the next tick)
+        // payment lost: rejected, and the order expires now or on the next tick
         expect((payResult.reason as { code: string }).code).toBe('ORDER_EXPIRED');
         await expireDueOrders(ctx.db);
         expect((await ctx.db.selectFrom('orders').select('payment_status').where('id', '=', order.id).executeTakeFirstOrThrow()).payment_status).toBe('expired');
       }
     }
-    // Every paid order holds 1 unit; every expired order released its unit.
     const paid = await ctx.db.selectFrom('orders').select(sql<number>`count(*)::int`.as('n')).where('payment_status', '=', 'paid').executeTakeFirstOrThrow();
     expect(await stockOf('prod_headphones')).toBe(20 - paid.n);
   });

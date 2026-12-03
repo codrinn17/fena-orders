@@ -19,7 +19,7 @@ export function toProductDto(p: Product) {
     inStock: Math.max(p.in_stock, 0),
     allowSellingWhenOutOfStock: p.allow_selling_when_out_of_stock,
     availability: availabilityOf(p),
-    /** Prices in minor units, excluding VAT. null = not sold in that currency. */
+    // minor units, excl. VAT; null = not sold in that currency
     prices: { GBP: p.price_gbp_minor, EUR: p.price_eur_minor },
   };
 }

@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import type { Executor } from '../../db/database.js';
 
-/**
- * Failure rates for the simulated third parties. Stored in the database (not env vars) so they can be
- * changed at runtime from the UI and are seen by every API/worker instance — this is how the retry
- * behaviour is demonstrated without a real email provider.
- */
+// In the DB rather than env vars so the UI can change them and the worker sees it.
 export const simulationSettingsSchema = z.object({
   emailFailureRate: z.number().min(0).max(1),
   refundFailureRate: z.number().min(0).max(1),

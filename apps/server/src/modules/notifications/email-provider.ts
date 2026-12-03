@@ -2,7 +2,6 @@ import type { Database } from '../../db/database.js';
 import { getSimulationSettings } from '../simulation/simulation-settings.js';
 
 export interface EmailMessage {
-  /** Provider-side idempotency key: the same notification is never delivered twice, even under retries. */
   dedupeKey: string;
   orderId: string;
   to: string;
@@ -11,18 +10,13 @@ export interface EmailMessage {
   html: string;
 }
 
-/** Port to an email provider. Production would implement this with SES/Postmark/SendGrid. */
 export interface EmailProvider {
   send(message: EmailMessage): Promise<{ delivered: boolean }>;
 }
 
 export class TransientEmailError extends Error {}
 
-/**
- * Local simulation of an email provider. "Delivered" emails are stored in the `emails` table, which acts
- * as the provider's outbox/mailbox and is visible in the UI. A configurable failure rate simulates
- * temporary outages so retries can be observed.
- */
+// Fake provider: "sent" emails land in the `emails` table. Failure rate is set from the System page.
 export class SimulatedEmailProvider implements EmailProvider {
   constructor(private readonly db: Database, private readonly random: () => number = Math.random) {}
 

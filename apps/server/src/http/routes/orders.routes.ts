@@ -19,7 +19,6 @@ const idParams = z.object({ id: z.uuid() });
 const idempotencyHeader = z.string().min(8).max(128);
 
 export function registerOrderRoutes(app: FastifyInstance, { db }: AppDeps) {
-  /** Price an order without creating it — powers the "review your order" step. */
   app.post('/orders/quote', async (req) => {
     const body = orderRequestSchema.parse(req.body);
     return { quote: toQuoteDto(await buildQuote(db, body)) };
@@ -50,10 +49,6 @@ export function registerOrderRoutes(app: FastifyInstance, { db }: AppDeps) {
     return { order: await getOrderDetail(db, id) };
   });
 
-  /**
-   * Simulated payment. Idempotency-Key is required: a double click or a client retry with the
-   * same key returns the original result and never creates a second attempt.
-   */
   app.post('/orders/:id/payments', async (req, reply) => {
     const { id } = idParams.parse(req.params);
     const { outcome } = z.object({ outcome: z.enum(['succeeded', 'failed']) }).parse(req.body);
@@ -62,7 +57,6 @@ export function registerOrderRoutes(app: FastifyInstance, { db }: AppDeps) {
     return reply.status(payment.replayed ? 200 : 201).send({ payment, order: await getOrderDetail(db, id) });
   });
 
-  /** Full refund. Accepted immediately (202) and processed asynchronously by the worker. */
   app.post('/orders/:id/refund', async (req, reply) => {
     const { id } = idParams.parse(req.params);
     const refund = await requestRefund(db, id);

@@ -85,7 +85,7 @@
     {
       "id": "prod_velvet_sofa",
       "name": "Velvet Sofa",
-      "shortDescription": "Three-seater. Made to order – can be bought while out of stock.",
+      "shortDescription": "Three-seater. Made to order, can be bought while out of stock.",
       "inStock": 0,
       "allowSellingWhenOutOfStock": true,
       "category": "furniture",
@@ -112,7 +112,7 @@
     {
       "id": "prod_monitor",
       "name": "27\" 4K Monitor",
-      "shortDescription": "UK stock only – no EUR price yet.",
+      "shortDescription": "UK stock only, no EUR price yet.",
       "inStock": 8,
       "allowSellingWhenOutOfStock": false,
       "category": "electronics",
@@ -121,7 +121,7 @@
     {
       "id": "prod_keyboard",
       "name": "Mechanical Keyboard",
-      "shortDescription": "Irish layout – EUR price only.",
+      "shortDescription": "Irish layout, EUR price only.",
       "inStock": 10,
       "allowSellingWhenOutOfStock": false,
       "category": "electronics",
@@ -130,7 +130,7 @@
     {
       "id": "prod_desk_lamp",
       "name": "Desk Lamp",
-      "shortDescription": "Uncategorised item – only general coupons apply.",
+      "shortDescription": "Uncategorised, so only general coupons apply.",
       "inStock": 50,
       "allowSellingWhenOutOfStock": false,
       "category": null,

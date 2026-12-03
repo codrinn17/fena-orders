@@ -2,16 +2,8 @@ import { sql } from 'kysely';
 import type { Database } from '../../db/database.js';
 import { recordOrderEvent } from '../orders/order-events.js';
 
-/**
- * Expires orders that are still unpaid after their payment window (brief §7.2).
- *
- * Runs in the worker on a timer — independent of the customer's browser or any API request.
- * Safe with many worker instances: `FOR UPDATE SKIP LOCKED` hands each due order to exactly one worker,
- * and an order currently being paid (row locked by the payment transaction) is skipped and re-checked
- * on the next tick. Each order is expired in its own short transaction.
- *
- * Expiring releases what the order was holding: reserved stock and the coupon.
- */
+// One short transaction per order. An order that is being paid right now is locked, so SKIP LOCKED
+// skips it and the next tick re-checks it.
 export async function expireDueOrders(db: Database, maxOrders = 100): Promise<string[]> {
   const expired: string[] = [];
   for (let i = 0; i < maxOrders; i++) {
@@ -58,7 +50,6 @@ export async function expireDueOrders(db: Database, maxOrders = 100): Promise<st
           .execute();
       }
 
-      // Existing business field from the Customer structure.
       await tx
         .updateTable('customers')
         .set({ abandoned_orders_count: sql`abandoned_orders_count + 1` })

@@ -7,19 +7,15 @@ import { recordOrderEvent } from '../orders/order-events.js';
 export type OutboxHandler = (message: OutboxMessage) => Promise<void>;
 export type OutboxHandlers = Record<string, OutboxHandler>;
 
-/** Exponential backoff with jitter: ~2s, 4s, 8s, 16s … capped at 5 minutes. */
+// 2s, 4s, 8s... capped at 5 min, ±20% jitter
 export function retryDelaySeconds(attempt: number, random: () => number = Math.random): number {
   const base = Math.min(2 ** attempt, 300);
   const jitter = 0.8 + random() * 0.4; // ±20% so many failed messages don't retry in lockstep
   return Math.max(1, Math.round(base * jitter));
 }
 
-/**
- * Claims a batch of due messages with a lease. `FOR UPDATE SKIP LOCKED` lets any number of worker
- * instances poll the same table without processing a message twice concurrently. If a worker dies
- * mid-processing, its lease expires and another worker re-claims the message (at-least-once delivery;
- * handlers are idempotent).
- */
+// SKIP LOCKED: parallel workers never grab the same message. Expired leases (dead worker) are re-claimed,
+// so delivery is at-least-once and handlers must be idempotent.
 async function claimBatch(db: Database, batchSize: number): Promise<OutboxMessage[]> {
   const result = await sql<OutboxMessage>`
     UPDATE outbox_messages
@@ -49,7 +45,7 @@ export async function dispatchOutbox(db: Database, handlers: OutboxHandlers, bat
   const result: DispatchResult = { processed: 0, failed: 0, dead: 0 };
 
   for (const message of messages) {
-    // Guard on `attempts` so a slow worker whose lease expired can't overwrite a newer claim.
+    // only update if nobody re-claimed it meanwhile
     const owned = (qb: any) => qb.where('id', '=', message.id).where('attempts', '=', message.attempts);
     try {
       const handler = handlers[message.type];
@@ -62,7 +58,6 @@ export async function dispatchOutbox(db: Database, handlers: OutboxHandlers, bat
     } catch (error) {
       const errorText = error instanceof Error ? error.message : String(error);
       if (message.attempts >= message.max_attempts) {
-        // Dead letter: kept for inspection and manual retry, never silently dropped.
         await owned(
           db.updateTable('outbox_messages').set({ status: 'dead', locked_until: null, last_error: errorText }),
         ).execute();
@@ -89,7 +84,6 @@ export async function dispatchOutbox(db: Database, handlers: OutboxHandlers, bat
   return result;
 }
 
-/** Manual recovery for a dead-lettered message (ops action). */
 export async function requeueDeadMessage(db: Database, id: number): Promise<boolean> {
   const updated = await db
     .updateTable('outbox_messages')

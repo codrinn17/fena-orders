@@ -10,7 +10,6 @@ export interface PricingLineInput {
 
 export interface PricingCoupon {
   discountBps: number;
-  /** null = applies to every product in the order. */
   category: Category | null;
 }
 
@@ -36,19 +35,8 @@ export function couponAppliesTo(coupon: PricingCoupon, productCategory: Category
   return coupon.category === null || coupon.category === productCategory;
 }
 
-/**
- * Pure pricing function — no I/O, fully unit-tested.
- *
- * Order of operations per line (prices exclude VAT):
- *   subtotal = unit price × quantity
- *   discount = subtotal × coupon %            (only if the coupon's category matches the line)
- *   net      = subtotal − discount
- *   VAT      = net × VAT rate                 (VAT is charged on the discounted price)
- *   total    = net + VAT
- *
- * Rounding: half-up, per line. Order totals are the sum of line values, so the numbers shown
- * on each line always add up exactly to the order total (no "missing penny" on the receipt).
- */
+// Per line: discount first, then VAT on the discounted amount (HMRC). Rounded half-up per line,
+// and totals are sums of lines so the receipt always adds up.
 export function calculatePricing(
   lines: PricingLineInput[],
   vatRateBps: number,

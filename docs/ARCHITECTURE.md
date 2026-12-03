@@ -1,128 +1,66 @@
 # Architecture
 
-## Proposed production architecture
+## Production
 
 ```mermaid
 flowchart LR
-  subgraph Client
-    B[Browser<br/>React SPA]
-  end
-
-  subgraph Edge
-    CDN[CDN<br/>static web assets]
-    LB[Load balancer / API gateway<br/>TLS, rate limiting, auth]
-  end
-
-  subgraph Compute["Compute (containers, autoscaled independently)"]
-    API1[API instance 1]
-    API2[API instance N]
-    W1[Worker: order-expiry job]
-    W2[Worker: outbox dispatcher<br/>emails, refunds]
-  end
-
-  subgraph Data
-    PG[(PostgreSQL primary<br/>orders, stock, coupons,<br/>outbox, audit events)]
-    RR[(Read replica<br/>order lists / reporting)]
-  end
-
-  subgraph External["Third parties"]
-    PSP[Payment provider<br/>e.g. Stripe / Adyen]
-    ESP[Email provider<br/>e.g. SES / Postmark]
-  end
-
-  OBS[Logs, metrics, traces, alerts<br/>e.g. OpenTelemetry → Datadog / Grafana]
-
-  B -->|static files| CDN
-  B -->|/api JSON| LB --> API1 & API2
-  API1 & API2 -->|transactions| PG
-  API1 & API2 -.->|read-heavy queries| RR
-  PSP -->|payment webhooks| LB
-  W1 -->|"expire due orders<br/>(FOR UPDATE SKIP LOCKED)"| PG
-  W2 -->|"claim outbox messages<br/>(lease + SKIP LOCKED)"| PG
-  W2 -->|send email, idempotency key| ESP
-  W2 -->|refund, idempotency key| PSP
-  PG -. replication .-> RR
-  API1 & W1 & W2 -.-> OBS
+  B[Browser<br/>React SPA] -->|static files| CDN[CDN]
+  B -->|/api| LB[Load balancer<br/>TLS, auth, rate limits]
+  LB --> API[API instances<br/>stateless, N copies]
+  API -->|transactions| PG[(PostgreSQL<br/>orders, stock, coupons,<br/>outbox, events)]
+  API -.->|order lists| RR[(Read replica)]
+  PG -.-> RR
+  PSP[Payment provider] -->|webhooks| LB
+  WE[Worker: expiry job] -->|SKIP LOCKED| PG
+  WO[Worker: outbox dispatcher] -->|lease + SKIP LOCKED| PG
+  WO -->|email + idempotency key| ESP[Email provider]
+  WO -->|refund + idempotency key| PSP
+  API & WE & WO -.-> OBS[Logs, metrics, alerts]
 ```
 
-### Components and responsibilities
+- **API:** validates input, prices orders, creates them (reserving stock and coupon in one transaction), records payments and accepts refund requests. It keeps nothing in memory between requests, so it scales horizontally.
+- **Worker:** does the work that has to happen without a request.
+  - Every few seconds it expires orders that are past their deadline and releases what they held.
+  - Every second it works through the outbox: confirmation emails, refunds at the payment provider, refund emails.
+  - Any number of workers can run side by side.
+- **PostgreSQL:** the source of truth. Transactions, row locks and constraints are what stop overselling, double charges and coupon reuse. It also holds the outbox, so a state change and its side effect commit together.
+- **Payment and email providers:** simulated locally, behind the `PaymentGateway` and `EmailProvider` interfaces.
 
-| Component | Responsibility | Scaling |
+## The main flows
+
+**Placing an order** is one transaction:
+
+1. look up the customer, which gives the currency and VAT country;
+2. price the lines;
+3. insert the order, with `expires_at` set from the database clock;
+4. decrement stock with a conditional update per line;
+5. claim the coupon the same way.
+
+If any step fails, nothing is kept.
+
+**Paying** locks the order row, checks the status and the deadline against the database clock, records the attempt and marks the order paid. In the same transaction it inserts an `order.paid` outbox message. The response goes back immediately. The worker picks up the message within a second and sends the email:
+
+- if sending fails, it retries after 2 s, 4 s, 8 s…;
+- after 6 attempts the message is marked dead, stays visible and can be retried by hand.
+
+**Expiry:** the worker repeatedly takes one due order with `FOR UPDATE SKIP LOCKED`, marks it expired, puts the stock back, releases the coupon and bumps `abandonedOrdersCount`. A payment and the expiry job lock the same row, so one of them always goes first. The API also checks the deadline itself, so a late payment fails even when the job hasn't run yet.
+
+**Refunds:** the API marks the order `refund_pending` and queues a message, then returns 202. The worker calls the provider, using the refund id as the idempotency key, marks the order refunded and queues the refund email.
+
+## What's real here and what isn't
+
+| Part | Locally | Before production |
 |---|---|---|
-| **Web (React SPA)** | Catalogue, cart, checkout with a price review, order list and order page. Polls the order while something can still change in the background | Static files on a CDN |
-| **API (Fastify)** | Validates requests. Prices orders. Creates orders and reserves stock and coupon atomically. Records payments. Accepts refund requests. **Stateless**: no timers or in-memory state, so any instance can serve any request | Horizontal, behind the load balancer |
-| **Worker: expiry job** | Every few seconds, expires orders past their 10-minute window and releases stock and the coupon. Runs independently of customers and requests | Several instances can run safely (`SKIP LOCKED`). One or two is enough |
-| **Worker: outbox dispatcher** | Delivers side effects committed by the API: confirmation emails, refunds with the PSP, refund emails. Retries with exponential backoff and dead-letters after N attempts | Horizontal. Throughput grows with the number of workers |
-| **PostgreSQL** | Source of truth. Transactions, row locks and constraints enforce the business invariants (no overselling, single-use coupons, one successful payment and one refund per order). Also holds the outbox, so state change and side effect commit atomically | Vertical scaling plus a read replica for reads. Partition `order_events` / `outbox_messages` by time when they grow |
-| **Payment provider** | Real payments. Refunds use an idempotency key. In production it confirms payments via **webhooks** to the API | – |
-| **Email provider** | Delivery, called with an idempotency/dedupe key | – |
+| API, worker, web | Real. Separate processes, started together by `pnpm dev` | Separate container images, deployed and scaled separately |
+| PostgreSQL | Real (Docker) | Managed Postgres with backups, PITR, a replica and PgBouncer |
+| Expiry job | Real, polling every 5 s | Same |
+| Queue | Real, as a transactional outbox in Postgres | Same. Add a relay to SQS/Kafka only if volume demands it |
+| Payments | Simulated: success/failure buttons and a fake refund gateway | Stripe or Adyen, with signed webhooks as the only way an order becomes paid |
+| Email | Simulated: "sent" emails go into a table shown in the UI | SES or Postmark behind the same interface |
+| Auth, monitoring, rate limiting | Missing | See [PRODUCTION.md](PRODUCTION.md) |
 
-### Data flows
+## Why there's no separate message broker
 
-**1. Place an order (synchronous, one DB transaction)**
+With Redis/BullMQ or SQS, the order would be committed first and the message published second. If the process dies in between, the order is paid and no email ever goes out. Writing the message in the same transaction avoids that and keeps the system to one database.
 
-```
-Browser ─POST /orders/quote─▶ API: price only (shown to the customer)
-Browser ─POST /orders (Idempotency-Key)─▶ API
-  BEGIN
-    find customer by email → currency + VAT country
-    price lines (integer maths) → insert order (expires_at = DB now() + 10 min)
-    UPDATE products SET in_stock = in_stock - qty WHERE in_stock >= qty OR backorder allowed  (per line, id order)
-    UPDATE coupon SET reserved_by_order_id = :order WHERE not reserved/redeemed/expired
-    insert order_lines, order_event
-  COMMIT  → 201 (any failed step rolls back the whole order)
-```
-
-**2. Pay (synchronous) → confirmation email (asynchronous)**
-
-```
-Browser ─POST /orders/:id/payments (Idempotency-Key)─▶ API
-  BEGIN; SELECT order FOR UPDATE; check status and deadline against DB now()
-    insert payment_attempt; order → paid; coupon → redeemed; customer.completedOrdersCount++
-    INSERT outbox_messages('order.paid')      ← same transaction
-  COMMIT → 201 immediately (no email I/O on this path)
-
-Worker (every 1 s): claim due outbox messages (lease 30 s, SKIP LOCKED)
-  → render email → email provider (dedupe key order-confirmation:<id>)
-  → success: done | failure: retry at 2s, 4s, 8s … | after 6 attempts: dead (visible, manual retry)
-```
-
-**3. Expiry (asynchronous, every 5 s)**
-
-```
-Worker: BEGIN; SELECT one due unpaid order FOR UPDATE SKIP LOCKED
-  order → expired; stock += qty; coupon reservation released; customer.abandonedOrdersCount++
-COMMIT; repeat until no due orders
-```
-
-A payment and the expiry job lock the same order row, so they're serialised and **exactly one wins**. The API also checks the deadline itself, so a late payment is rejected even if the job hasn't run yet.
-
-**4. Refund**
-
-```
-Browser ─POST /orders/:id/refund─▶ API: order → refund_pending, insert refund, outbox('refund.requested') → 202
-Worker: PSP refund (idempotency key = refund id) → order → refunded, completedOrdersCount--, outbox('refund.succeeded')
-Worker: refund confirmation email
-```
-
-## Local implementation vs production
-
-| Component | Locally | In production |
-|---|---|---|
-| API, worker, web | ✅ **Implemented.** Two separate Node processes plus Vite (`pnpm dev`) | Same code. API and worker built as separate container images and deployed separately |
-| PostgreSQL | ✅ **Implemented** (Docker) | Managed Postgres (RDS / Cloud SQL) with backups, PITR and a read replica |
-| Order expiry job | ✅ **Implemented.** Polling loop in the worker | Same. A delayed-message queue could replace polling if expiry precision under ~5 s ever matters |
-| Message queue | ✅ **Implemented as a transactional outbox in Postgres** | Keep the outbox (it guarantees atomicity). Add a relay to SQS/RabbitMQ or Kafka only when throughput or fan-out needs it |
-| Payment provider | 🟡 **Simulated.** "Succeed/fail" buttons and a simulated refund gateway (configurable failure rate) | Stripe/Adyen. Payment confirmation via **signature-verified webhooks**, never a client button |
-| Email provider | 🟡 **Simulated.** Delivered emails go to an `emails` table shown in the UI, with a configurable failure rate | SES/Postmark behind the same `EmailProvider` interface |
-| Auth, admin access | ❌ **Not implemented** (out of scope) | Customer auth for "my orders". Admin auth for `/system/*` and the cross-customer order list |
-| Observability, rate limiting, secrets, CI/CD | ❌ **Not implemented.** Structured JSON logs only | See [PRODUCTION.md](PRODUCTION.md) |
-
-### Why the queue lives in Postgres
-
-The brief asks for something simple and justified. A separate broker such as Redis/BullMQ or SQS would add:
-
-- another system to run;
-- the **dual-write problem**: commit the order, then crash before publishing the email message.
-
-The transactional outbox removes that problem by construction. Postgres `SKIP LOCKED` is a well-known, safe way for many workers to consume from a table. The trade-off is that throughput is bounded by the database. That's fine at this scale, and the code is structured so the dispatcher could later publish to a real broker without touching the business logic.
+`SKIP LOCKED` is the standard way to let several workers consume a Postgres table safely. The price is that throughput is bounded by the database, which is fine at this size. If it ever isn't, the dispatcher can forward messages to a broker without touching the business code.

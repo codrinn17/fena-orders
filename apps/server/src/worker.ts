@@ -5,11 +5,7 @@ import { createOutboxHandlers } from './modules/outbox/handlers.js';
 import { SimulatedPaymentGateway } from './modules/payments/payment-gateway.js';
 import { startWorker } from './worker/runner.js';
 
-/**
- * Worker process: everything that must happen independently of incoming API requests —
- * order expiry and outbox processing (emails, refunds). Scale it separately from the API;
- * several instances can run at once (see SKIP LOCKED in the jobs).
- */
+// Expiry + outbox. Safe to run several instances.
 const log = {
   info: (obj: object, msg?: string) => console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), ...obj, msg })),
   error: (obj: object, msg?: string) => {

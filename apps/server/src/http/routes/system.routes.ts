@@ -9,10 +9,7 @@ import {
 } from '../../modules/simulation/simulation-settings.js';
 import type { AppDeps } from '../app.js';
 
-/**
- * Operational / demo endpoints: inspect background processing, the simulated mailbox, and tune the
- * simulated failure rates. In production these would sit behind admin authentication (out of scope here).
- */
+// Ops/demo endpoints. Would need admin auth in production.
 export function registerSystemRoutes(app: FastifyInstance, { db }: AppDeps) {
   app.get('/system/outbox', async () => {
     const messages = await db.selectFrom('outbox_messages').selectAll().orderBy('id', 'desc').limit(50).execute();
@@ -58,7 +55,6 @@ export function registerSystemRoutes(app: FastifyInstance, { db }: AppDeps) {
     return { settings: await updateSimulationSettings(db, patch) };
   });
 
-  // Demo helper so reviewers can find seeded customers. Never exposed in production.
   if (!config.isProduction) {
     app.get('/demo/customers', async () => {
       const customers = await db.selectFrom('customers').selectAll().orderBy('id').execute();

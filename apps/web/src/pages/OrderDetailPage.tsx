@@ -10,7 +10,7 @@ import { dateTime, money, orderStatusLabel, relative } from '../lib/format';
 const TERMINAL = new Set(['expired', 'refunded']);
 
 function useCountdown(order: OrderDetail | undefined) {
-  // Offset between server and browser clocks, so the countdown is right even if the device clock is off.
+  // server/browser clock offset
   const offset = useRef(0);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -31,9 +31,9 @@ const eventLabel: Record<string, string> = {
   'order.expired': 'Order expired (not paid in time)',
   'refund.requested': 'Refund requested',
   'refund.succeeded': 'Refund completed',
-  'refund.failed': 'Refund failed – needs attention',
+  'refund.failed': 'Refund failed, needs a manual retry',
   'email.sent': 'Email sent',
-  'email.failed': 'Email delivery failed – needs attention',
+  'email.failed': 'Email not delivered, needs a manual retry',
 };
 
 const jobLabel: Record<string, string> = {
@@ -48,7 +48,7 @@ export function OrderDetailPage() {
   const query = useQuery({
     queryKey: ['order', id],
     queryFn: () => api.order(id),
-    // Poll while something can still change in the background (expiry, email, refund).
+    // stop polling once nothing can change anymore
     refetchInterval: (q) => {
       const o = q.state.data;
       if (!o) return false;
@@ -60,7 +60,6 @@ export function OrderDetailPage() {
   const secondsLeft = useCountdown(order);
   const [confirmRefund, setConfirmRefund] = useState(false);
 
-  // A new idempotency key per payment *intent*; reused if the same click is retried.
   const payKey = useRef<string | null>(null);
   const onDone = (o: OrderDetail) => {
     payKey.current = null;
@@ -123,8 +122,8 @@ export function OrderDetailPage() {
                         ? 'Order confirmation email sent'
                         : (eventLabel[e.type] ?? e.type)}
                   </span>
-                  {typeof e.data.reason === 'string' && <span className="muted small"> — {e.data.reason}</span>}
-                  {typeof e.data.error === 'string' && <span className="muted small"> — {e.data.error}</span>}
+                  {typeof e.data.reason === 'string' && <span className="muted small">{e.data.reason}</span>}
+                  {typeof e.data.error === 'string' && <span className="muted small">{e.data.error}</span>}
                   <time className="muted small">{dateTime(e.at)}</time>
                 </li>
               ))}
@@ -141,7 +140,7 @@ export function OrderDetailPage() {
                     Pay within <strong>{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}</strong>
                   </>
                 ) : (
-                  'Payment window closed – cancelling order…'
+                  'Payment window closed. Cancelling the order…'
                 )}
               </div>
             )}
@@ -185,7 +184,7 @@ export function OrderDetailPage() {
                 {order.paymentAttempts.map((a) => (
                   <li key={a.id}>
                     <Badge tone={a.outcome === 'succeeded' ? 'ok' : 'bad'}>{a.outcome}</Badge> {m(a.amountMinor)} · {dateTime(a.createdAt)}
-                    {a.failureReason && <span className="muted"> — {a.failureReason}</span>}
+                    {a.failureReason && <span className="muted"> · {a.failureReason}</span>}
                   </li>
                 ))}
               </ul>

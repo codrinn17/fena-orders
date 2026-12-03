@@ -15,7 +15,6 @@ export interface AppDeps {
 export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
-    // Correlates logs of one request across API/worker when propagated (see docs/PRODUCTION.md).
     genReqId: (req) => (req.headers['x-request-id'] as string) ?? crypto.randomUUID(),
   });
 
@@ -38,8 +37,6 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
     return reply.status(500).send({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' } });
   });
 
-  // Liveness vs readiness: readiness also checks the database, so a load balancer stops routing
-  // traffic to an instance that lost its DB connection.
   app.get('/health/live', async () => ({ status: 'ok' }));
   app.get('/health/ready', async (_req, reply) => {
     try {

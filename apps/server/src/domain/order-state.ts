@@ -2,16 +2,9 @@ import type { Order, OrderStatus, PaymentStatus } from '../db/types.js';
 
 export type OrderAction = 'pay' | 'refund';
 
-/**
- * Single place that decides which customer actions are available for an order.
- * The API enforces the same rules (with row locks), the UI only uses this to render buttons.
- *
- *   pending ──pay ok──▶ paid ──refund──▶ refund_pending ──▶ refunded
- *     │  ▲                                     
- *  pay fail │ (retry allowed until expiry)
- *     ▼  │
- *   failed ──(10 min after creation, no successful payment)──▶ expired
- */
+// pending/failed -> paid -> refund_pending -> refunded
+// pending/failed -> expired (10 min after creation)
+// The services enforce this under row locks; the UI only uses it to decide which buttons to show.
 export function availableActions(order: Pick<Order, 'payment_status' | 'expires_at'>, now = new Date()): OrderAction[] {
   switch (order.payment_status) {
     case 'pending':

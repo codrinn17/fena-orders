@@ -11,7 +11,6 @@ export type OrderEventType =
   | 'email.sent'
   | 'email.failed';
 
-/** Append-only audit trail shown as the order timeline. */
 export async function recordOrderEvent(
   exec: Executor,
   orderId: string,

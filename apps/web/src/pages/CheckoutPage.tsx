@@ -18,7 +18,7 @@ export function CheckoutPage() {
   const [email, setEmail] = useState('');
   const [couponCode, setCouponCode] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
-  // One key per checkout attempt: a retried "Place order" (double click, flaky network) can't create two orders.
+  // same key for retries of this checkout, new one when anything changes
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const request: OrderRequest = {
@@ -39,12 +39,10 @@ export function CheckoutPage() {
     },
   });
 
-  // Any change to the cart / email / coupon invalidates the reviewed price and the idempotency key.
   useEffect(() => {
     setQuote(null);
     setIdempotencyKey(crypto.randomUUID());
     review.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
 
   const productById = new Map(products.data?.map((p) => [p.id, p]));

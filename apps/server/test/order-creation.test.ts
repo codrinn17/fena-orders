@@ -25,7 +25,6 @@ describe('order creation', () => {
       paymentStatus: 'pending',
       availableActions: ['pay'],
     });
-    // Expires 10 minutes after creation
     expect(new Date(order.expiresAt).getTime() - new Date(order.createdAt).getTime()).toBe(600_000);
     expect(await stockOf('prod_headphones')).toBe(18);
   });
@@ -122,7 +121,7 @@ describe('order creation', () => {
       const [a, b] = await Promise.all([createOrder(body), createOrder(body)]);
       expect([a.statusCode, b.statusCode].sort()).toEqual([201, 409]);
       expect([a, b].find((r) => r.statusCode === 409)!.json().error.code).toBe('COUPON_IN_USE');
-      // and the failed order did not keep any stock
+      // the rejected order didn't keep stock
       expect(await stockOf('prod_usb_cable')).toBe(199);
     });
   });

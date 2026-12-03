@@ -12,14 +12,14 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <NavLink to="/" className="brand">
-          Fena<span>Shop</span>
+          Oak <em>&amp;</em> Ohm
         </NavLink>
         <nav>
           <NavLink to="/" end>
             Shop
           </NavLink>
           <NavLink to="/checkout">
-            Checkout{count > 0 && <span className="pill">{count}</span>}
+            Cart{count > 0 && <span className="count">{count}</span>}
           </NavLink>
           <NavLink to="/orders">Orders</NavLink>
           <NavLink to="/system" title="Background jobs, simulated mailbox and failure simulation">

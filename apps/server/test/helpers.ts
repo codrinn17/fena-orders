@@ -23,7 +23,7 @@ export function setupTestContext() {
   return ctx;
 }
 
-/** Controllable email provider: fails the next N sends, records what was delivered. */
+// fails the next `failuresLeft` sends
 export class FakeEmailProvider implements EmailProvider {
   failuresLeft = 0;
   sent: EmailMessage[] = [];
@@ -61,12 +61,10 @@ export function handlersWith(db: Database, email: EmailProvider, gateway: Paymen
   return createOutboxHandlers({ db, email, gateway });
 }
 
-/** Moves an order's deadline into the past, as if 10 minutes had elapsed. */
 export async function fastForwardPastExpiry(db: Database, orderId: string) {
   await db.updateTable('orders').set({ expires_at: sql`now() - interval '1 second'` }).where('id', '=', orderId).execute();
 }
 
-/** Makes retry-scheduled outbox messages due now (skips the backoff wait). */
 export async function makeOutboxDue(db: Database) {
   await db.updateTable('outbox_messages').set({ next_attempt_at: sql`now()` }).where('status', '=', 'pending').execute();
 }

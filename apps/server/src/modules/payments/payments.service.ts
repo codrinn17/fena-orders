@@ -12,16 +12,8 @@ export interface PaymentResult {
   replayed: boolean;
 }
 
-/**
- * Records a simulated payment attempt (no real provider, brief §7.2).
- *
- * The order row is locked FOR UPDATE, so this and the expiry job are serialised per order:
- * a payment arriving at the exact moment the order expires either wins (paid) or loses (ORDER_EXPIRED) —
- * never both. The expiry deadline is checked with the database clock.
- *
- * On success, the confirmation email is NOT sent here: an outbox message is committed in the same
- * transaction and the worker sends it later. Email problems can never delay or undo a payment.
- */
+// The row lock serialises this with the expiry job: a payment at the deadline either wins or gets
+// ORDER_EXPIRED, never both. The email is only queued here (outbox), never sent inline.
 export async function recordPaymentAttempt(
   db: Database,
   orderId: string,
@@ -38,7 +30,7 @@ export async function recordPaymentAttempt(
       .executeTakeFirst();
     if (!order) throw Errors.orderNotFound();
 
-    // Idempotent replay: a retried request (double click, network retry) returns the original result.
+    // retry with the same key -> original result
     const previous = await tx
       .selectFrom('payment_attempts')
       .select(['id', 'outcome'])
@@ -70,7 +62,6 @@ export async function recordPaymentAttempt(
       .executeTakeFirstOrThrow();
 
     if (outcome === 'failed') {
-      // The customer may retry until the payment window closes.
       await tx
         .updateTable('orders')
         .set({ payment_status: 'failed', updated_at: sql`now()` })

@@ -2,7 +2,6 @@ import { config } from './config.js';
 import { createDatabase } from './db/database.js';
 import { buildApp } from './http/app.js';
 
-/** API process: stateless HTTP — can be scaled horizontally behind a load balancer. */
 const db = createDatabase(config.databaseUrl);
 const app = await buildApp({ db });
 

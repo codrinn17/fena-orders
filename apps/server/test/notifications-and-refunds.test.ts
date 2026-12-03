@@ -72,7 +72,7 @@ describe('order confirmation email', () => {
   it('a crashed worker\'s message is re-claimed after its lease expires, and the email is not duplicated', async () => {
     const email = new FakeEmailProvider(ctx.db);
     const orderId = await paidOrder();
-    // Simulate: worker A claimed the message, delivered the email, then crashed before marking it done.
+    // worker claimed it, sent the email, then died before marking it done
     await ctx.db.updateTable('outbox_messages').set({ status: 'processing', attempts: 1, locked_until: sql`now() - interval '1 second'` }).where('aggregate_id', '=', orderId).execute();
     await email.send({ dedupeKey: `order-confirmation:${orderId}`, orderId, to: ALICE, subject: 's', text: 't', html: 'h' });
     email.sent = [];

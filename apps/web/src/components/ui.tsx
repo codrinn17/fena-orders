@@ -3,8 +3,10 @@ import { ApiError } from '../api/client';
 import type { PaymentStatus } from '../api/types';
 import { paymentStatusLabel, paymentTone } from '../lib/format';
 
-export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'ok' | 'bad' | 'info'; children: ReactNode }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>;
+type Tone = 'neutral' | 'warn' | 'ok' | 'bad' | 'info';
+
+export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={`status status-${tone}`}>{children}</span>;
 }
 
 export function PaymentBadge({ status }: { status: PaymentStatus }) {
@@ -15,20 +17,20 @@ export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
   const message = error instanceof ApiError || error instanceof Error ? error.message : 'Something went wrong.';
   return (
-    <div className="alert alert-bad" role="alert">
+    <p className="notice notice-bad" role="alert">
       {message}
-    </div>
+    </p>
   );
 }
 
 export function Card({ title, actions, children }: { title?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card">
+    <section className="panel">
       {(title || actions) && (
-        <div className="card-head">
+        <header className="panel-head">
           {title && <h2>{title}</h2>}
           {actions}
-        </div>
+        </header>
       )}
       {children}
     </section>

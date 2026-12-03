@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Product } from '../api/types';
+import { ProductArt } from '../components/ProductArt';
 import { Badge, ErrorBox, Loading } from '../components/ui';
 import { useCart } from '../lib/cart';
 import { categoryLabel, money } from '../lib/format';
@@ -21,8 +22,8 @@ export function ShopPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Products</h1>
-          <p className="muted">Prices exclude VAT. The final currency and VAT are based on your account at checkout.</p>
+          <h1>Furniture &amp; electronics</h1>
+          <p className="muted">Prices exclude VAT. Your account decides the final currency and VAT rate at checkout.</p>
         </div>
         <div className="segmented" role="group" aria-label="Display currency">
           {(['GBP', 'EUR'] as const).map((c) => (
@@ -45,8 +46,9 @@ export function ShopPage() {
           const badge = availabilityBadge[p.availability];
           return (
             <article key={p.id} className="product">
+              <ProductArt productId={p.id} category={p.category} />
               <div className="product-top">
-                <span className="chip">{categoryLabel(p.category)}</span>
+                <span className="eyebrow">{categoryLabel(p.category)}</span>
                 <Badge tone={badge.tone}>{badge.label(p)}</Badge>
               </div>
               <h3>{p.name}</h3>
@@ -61,8 +63,8 @@ export function ShopPage() {
                     <span className="muted small">Not sold in {cart.currency}</span>
                   )}
                 </div>
-                <button className="btn btn-primary" disabled={!canAdd} onClick={() => cart.add(p.id)}>
-                  {inCart > 0 ? `Add (${inCart})` : 'Add to cart'}
+                <button className="btn btn-small" disabled={!canAdd} onClick={() => cart.add(p.id)}>
+                  {inCart > 0 ? `In cart · ${inCart}` : 'Add'}
                 </button>
               </div>
             </article>
@@ -76,7 +78,7 @@ export function ShopPage() {
             {cart.count} item{cart.count === 1 ? '' : 's'} in cart
           </span>
           <Link to="/checkout" className="btn btn-primary">
-            Review & checkout →
+            Go to cart
           </Link>
         </div>
       )}
