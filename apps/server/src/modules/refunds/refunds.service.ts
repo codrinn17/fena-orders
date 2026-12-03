@@ -12,7 +12,11 @@ export async function requestRefund(db: Database, orderId: string): Promise<{ re
     if (!order) throw Errors.orderNotFound();
 
     if (order.payment_status === 'refund_pending' || order.payment_status === 'refunded') {
-      const existing = await tx.selectFrom('refunds').select('id').where('order_id', '=', orderId).executeTakeFirstOrThrow();
+      const existing = await tx
+        .selectFrom('refunds')
+        .select('id')
+        .where('order_id', '=', orderId)
+        .executeTakeFirstOrThrow();
       return { refundId: existing.id, created: false };
     }
     if (order.payment_status !== 'paid') throw Errors.notRefundable(order.payment_status);
@@ -28,7 +32,11 @@ export async function requestRefund(db: Database, orderId: string): Promise<{ re
       .where('id', '=', orderId)
       .execute();
     await recordOrderEvent(tx, orderId, 'refund.requested', { refundId: refund.id, amountMinor: order.total_minor });
-    await enqueueOutboxMessage(tx, { type: 'refund.requested', aggregateId: orderId, payload: { refundId: refund.id } });
+    await enqueueOutboxMessage(tx, {
+      type: 'refund.requested',
+      aggregateId: orderId,
+      payload: { refundId: refund.id },
+    });
     return { refundId: refund.id, created: true };
   });
 }
@@ -45,7 +53,12 @@ export async function processRefund(db: Database, gateway: PaymentGateway, refun
   });
 
   await db.transaction().execute(async (tx) => {
-    const locked = await tx.selectFrom('refunds').select('status').where('id', '=', refundId).forUpdate().executeTakeFirstOrThrow();
+    const locked = await tx
+      .selectFrom('refunds')
+      .select('status')
+      .where('id', '=', refundId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
     if (locked.status === 'succeeded') return;
 
     await tx

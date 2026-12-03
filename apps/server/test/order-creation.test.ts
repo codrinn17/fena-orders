@@ -36,14 +36,21 @@ describe('order creation', () => {
   });
 
   it('matches the customer email case-insensitively', async () => {
-    const res = await createOrder({ email: '  ALICE@Example.co.uk ', items: [{ productId: 'prod_oak_desk', quantity: 1 }] });
+    const res = await createOrder({
+      email: '  ALICE@Example.co.uk ',
+      items: [{ productId: 'prod_oak_desk', quantity: 1 }],
+    });
     expect(res.statusCode).toBe(201);
   });
 
   it('validates input (empty cart, bad quantity)', async () => {
     expect((await createOrder({ email: ALICE, items: [] })).statusCode).toBe(400);
-    expect((await createOrder({ email: ALICE, items: [{ productId: 'prod_oak_desk', quantity: 0 }] })).statusCode).toBe(400);
-    expect((await createOrder({ email: ALICE, items: [{ productId: 'prod_oak_desk', quantity: 1.5 }] })).statusCode).toBe(400);
+    expect((await createOrder({ email: ALICE, items: [{ productId: 'prod_oak_desk', quantity: 0 }] })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await createOrder({ email: ALICE, items: [{ productId: 'prod_oak_desk', quantity: 1.5 }] })).statusCode,
+    ).toBe(400);
   });
 
   it('rejects a product without a price in the customer currency', async () => {
@@ -54,20 +61,56 @@ describe('order creation', () => {
   it('merges duplicate lines of the same product', async () => {
     const res = await createOrder({
       email: ALICE,
-      items: [{ productId: 'prod_usb_cable', quantity: 2 }, { productId: 'prod_usb_cable', quantity: 3 }],
+      items: [
+        { productId: 'prod_usb_cable', quantity: 2 },
+        { productId: 'prod_usb_cable', quantity: 3 },
+      ],
     });
     expect(res.json().order.lines).toHaveLength(1);
     expect(res.json().order.lines[0].quantity).toBe(5);
+  });
+
+  it('keeps lines in the order the customer added them', async () => {
+    const res = await createOrder({
+      email: ALICE,
+      items: [
+        { productId: 'prod_usb_cable', quantity: 1 },
+        { productId: 'prod_desk_lamp', quantity: 1 },
+        { productId: 'prod_oak_desk', quantity: 1 },
+      ],
+    });
+    expect(res.json().order.lines.map((l: { productId: string }) => l.productId)).toEqual([
+      'prod_usb_cable',
+      'prod_desk_lamp',
+      'prod_oak_desk',
+    ]);
+  });
+
+  it('returns errors in the same shape for unknown routes and bad ids', async () => {
+    const notFound = await ctx.app.inject({ url: '/api/nope' });
+    expect(notFound.statusCode).toBe(404);
+    expect(notFound.json().error.code).toBe('NOT_FOUND');
+    const badId = await ctx.app.inject({ url: '/api/orders/not-a-uuid' });
+    expect(badId.statusCode).toBe(400);
+    expect(badId.json().error.code).toBe('VALIDATION_ERROR');
+    const missing = await ctx.app.inject({ url: '/api/orders/00000000-0000-4000-8000-000000000000' });
+    expect(missing.json().error.code).toBe('ORDER_NOT_FOUND');
   });
 
   describe('stock', () => {
     it('rejects quantities above stock and leaves stock untouched (whole order is atomic)', async () => {
       const res = await createOrder({
         email: ALICE,
-        items: [{ productId: 'prod_headphones', quantity: 1 }, { productId: 'prod_smart_tv', quantity: 4 }],
+        items: [
+          { productId: 'prod_headphones', quantity: 1 },
+          { productId: 'prod_smart_tv', quantity: 4 },
+        ],
       });
       expect(res.statusCode).toBe(409);
-      expect(res.json().error).toMatchObject({ code: 'OUT_OF_STOCK', details: { productId: 'prod_smart_tv', available: 3 } });
+      expect(res.json().error).toMatchObject({
+        code: 'OUT_OF_STOCK',
+        details: { productId: 'prod_smart_tv', available: 3 },
+      });
       expect(await stockOf('prod_headphones')).toBe(20);
     });
 
@@ -85,7 +128,9 @@ describe('order creation', () => {
         ),
       );
       expect(results.filter((r) => r.statusCode === 201)).toHaveLength(1);
-      expect(results.filter((r) => r.statusCode === 409).every((r) => r.json().error.code === 'OUT_OF_STOCK')).toBe(true);
+      expect(results.filter((r) => r.statusCode === 409).every((r) => r.json().error.code === 'OUT_OF_STOCK')).toBe(
+        true,
+      );
       expect(await stockOf('prod_ergo_chair')).toBe(0);
     });
   });
@@ -95,7 +140,10 @@ describe('order creation', () => {
       const res = await createOrder({
         email: ALICE,
         couponCode: 'furniture20',
-        items: [{ productId: 'prod_oak_desk', quantity: 1 }, { productId: 'prod_desk_lamp', quantity: 1 }],
+        items: [
+          { productId: 'prod_oak_desk', quantity: 1 },
+          { productId: 'prod_desk_lamp', quantity: 1 },
+        ],
       });
       const { order } = res.json();
       expect(order.coupon).toEqual({ code: 'FURNITURE20', discountPercent: 20, category: 'furniture' });
@@ -107,12 +155,20 @@ describe('order creation', () => {
       ['NOPE', 'COUPON_NOT_FOUND'],
       ['TECH15', 'COUPON_NOT_FOUND'], // belongs to another customer
     ])('rejects coupon %s with %s', async (code, error) => {
-      const res = await createOrder({ email: ALICE, couponCode: code, items: [{ productId: 'prod_oak_desk', quantity: 1 }] });
+      const res = await createOrder({
+        email: ALICE,
+        couponCode: code,
+        items: [{ productId: 'prod_oak_desk', quantity: 1 }],
+      });
       expect(res.json().error.code).toBe(error);
     });
 
     it('rejects a category coupon when no product in the order matches', async () => {
-      const res = await createOrder({ email: ALICE, couponCode: 'FURNITURE20', items: [{ productId: 'prod_headphones', quantity: 1 }] });
+      const res = await createOrder({
+        email: ALICE,
+        couponCode: 'FURNITURE20',
+        items: [{ productId: 'prod_headphones', quantity: 1 }],
+      });
       expect(res.json().error.code).toBe('COUPON_NOT_APPLICABLE');
     });
 
@@ -137,7 +193,14 @@ describe('order creation', () => {
   });
 
   it('quote endpoint returns the same totals as the created order', async () => {
-    const body = { email: BRIAN, couponCode: 'half12', items: [{ productId: 'prod_keyboard', quantity: 3 }, { productId: 'prod_desk_lamp', quantity: 1 }] };
+    const body = {
+      email: BRIAN,
+      couponCode: 'half12',
+      items: [
+        { productId: 'prod_keyboard', quantity: 3 },
+        { productId: 'prod_desk_lamp', quantity: 1 },
+      ],
+    };
     const quote = (await ctx.app.inject({ method: 'POST', url: '/api/orders/quote', payload: body })).json().quote;
     const order = (await createOrder(body)).json().order;
     expect(order.totalMinor).toBe(quote.totalMinor);

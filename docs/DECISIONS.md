@@ -45,7 +45,7 @@ The brief leaves these open, so I made a call on each one.
 - One coupon per order, and it must belong to the customer. It can't be expired or already used.
 - A coupon with a category only discounts lines in that category. If no line matches, I reject the coupon rather than silently giving nothing.
 - A coupon with `category: null` discounts everything, including uncategorised products.
-- Coupons are single use. An unpaid order holds the coupon so it can't sit on two orders at once. Paying consumes it, and expiry releases it. A refund doesn't give it back.
+- Coupons are single use. An unpaid order holds the coupon so it can't sit on two orders at once. Paying consumes it, and expiry releases it. Once the holding order's payment window has closed, the coupon can be used again straight away, without waiting for the expiry job. A refund doesn't give it back.
 
 **Stock**
 

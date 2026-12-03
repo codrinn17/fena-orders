@@ -20,13 +20,25 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
 
   await app.register(cors, { origin: true });
 
+  app.setNotFoundHandler((request, reply) =>
+    reply
+      .status(404)
+      .send({ error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url} not found.` } }),
+  );
+
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
-      return reply.status(error.httpStatus).send({ error: { code: error.code, message: error.message, details: error.details } });
+      return reply
+        .status(error.httpStatus)
+        .send({ error: { code: error.code, message: error.message, details: error.details } });
     }
     if (error instanceof ZodError) {
       return reply.status(400).send({
-        error: { code: 'VALIDATION_ERROR', message: 'Invalid request.', details: { issues: error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) } },
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid request.',
+          details: { issues: error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) },
+        },
       });
     }
     const status = (error as { statusCode?: number }).statusCode;
@@ -34,7 +46,9 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
       return reply.status(status).send({ error: { code: 'BAD_REQUEST', message: (error as Error).message } });
     }
     request.log.error({ err: error }, 'unhandled error');
-    return reply.status(500).send({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' } });
+    return reply
+      .status(500)
+      .send({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' } });
   });
 
   app.get('/health/live', async () => ({ status: 'ok' }));

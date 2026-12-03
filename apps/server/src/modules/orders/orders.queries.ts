@@ -76,7 +76,11 @@ export async function listOrders(
   exec: Executor,
   filters: { email?: string; paymentStatus?: PaymentStatus; before?: number; limit: number },
 ) {
-  let q = exec.selectFrom('orders').selectAll().orderBy('order_number', 'desc').limit(filters.limit + 1);
+  let q = exec
+    .selectFrom('orders')
+    .selectAll()
+    .orderBy('order_number', 'desc')
+    .limit(filters.limit + 1);
   if (filters.email) q = q.where(sql<string>`lower(customer_email)`, '=', filters.email.trim().toLowerCase());
   if (filters.paymentStatus) q = q.where('payment_status', '=', filters.paymentStatus);
   if (filters.before) q = q.where('order_number', '<', filters.before); // keyset pagination
@@ -103,7 +107,12 @@ export async function getOrderDetail(exec: Executor, orderId: string) {
     exec.selectFrom('payment_attempts').selectAll().where('order_id', '=', orderId).orderBy('created_at').execute(),
     exec.selectFrom('refunds').selectAll().where('order_id', '=', orderId).executeTakeFirst(),
     exec.selectFrom('order_events').selectAll().where('order_id', '=', orderId).orderBy('id').execute(),
-    exec.selectFrom('emails').select(['id', 'subject', 'to_address', 'sent_at', 'html_body']).where('order_id', '=', orderId).orderBy('sent_at').execute(),
+    exec
+      .selectFrom('emails')
+      .select(['id', 'subject', 'to_address', 'sent_at', 'html_body'])
+      .where('order_id', '=', orderId)
+      .orderBy('sent_at')
+      .execute(),
     exec
       .selectFrom('outbox_messages')
       .select(['id', 'type', 'status', 'attempts', 'max_attempts', 'next_attempt_at', 'last_error'])
@@ -119,7 +128,11 @@ export async function getOrderDetail(exec: Executor, orderId: string) {
     deliveryCountry: order.delivery_country,
     vatRatePercent: bpsToPercent(order.vat_rate_bps),
     coupon: order.coupon_code
-      ? { code: order.coupon_code, discountPercent: bpsToPercent(order.coupon_discount_bps!), category: order.coupon_category }
+      ? {
+          code: order.coupon_code,
+          discountPercent: bpsToPercent(order.coupon_discount_bps!),
+          category: order.coupon_category,
+        }
       : null,
     subtotalMinor: order.subtotal_minor,
     discountMinor: order.discount_minor,
@@ -136,10 +149,23 @@ export async function getOrderDetail(exec: Executor, orderId: string) {
       createdAt: a.created_at,
     })),
     refund: refund
-      ? { id: refund.id, status: refund.status, amountMinor: refund.amount_minor, providerReference: refund.provider_reference, requestedAt: refund.requested_at, completedAt: refund.completed_at }
+      ? {
+          id: refund.id,
+          status: refund.status,
+          amountMinor: refund.amount_minor,
+          providerReference: refund.provider_reference,
+          requestedAt: refund.requested_at,
+          completedAt: refund.completed_at,
+        }
       : null,
     timeline: events.map((e) => ({ type: e.type, data: e.data, at: e.created_at })),
-    emails: emails.map((e) => ({ id: e.id, subject: e.subject, to: e.to_address, sentAt: e.sent_at, html: e.html_body })),
+    emails: emails.map((e) => ({
+      id: e.id,
+      subject: e.subject,
+      to: e.to_address,
+      sentAt: e.sent_at,
+      html: e.html_body,
+    })),
     backgroundJobs: outbox.map((m) => ({
       id: m.id,
       type: m.type,

@@ -5,7 +5,11 @@ import type { PaymentGateway } from '../payments/payment-gateway.js';
 import { processRefund } from '../refunds/refunds.service.js';
 import type { OutboxHandlers } from './dispatcher.js';
 
-export function createOutboxHandlers(deps: { db: Database; email: EmailProvider; gateway: PaymentGateway }): OutboxHandlers {
+export function createOutboxHandlers(deps: {
+  db: Database;
+  email: EmailProvider;
+  gateway: PaymentGateway;
+}): OutboxHandlers {
   const { db, email, gateway } = deps;
   return {
     'order.paid': (m) => sendOrderConfirmation(db, email, m.aggregate_id),

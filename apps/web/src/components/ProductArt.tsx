@@ -33,7 +33,14 @@ export function ProductArt({ productId, category }: { productId: string; categor
   const key = byProduct[productId] ?? byCategory[category ?? ''] ?? 'lamp';
   return (
     <div className={`art art-${category ?? 'general'}`} aria-hidden>
-      <svg viewBox="0 0 80 70" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        viewBox="0 0 80 70"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d={art[key]} />
       </svg>
     </div>

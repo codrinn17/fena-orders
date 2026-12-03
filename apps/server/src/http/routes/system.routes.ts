@@ -32,7 +32,10 @@ export function registerSystemRoutes(app: FastifyInstance, { db }: AppDeps) {
   app.post('/system/outbox/:id/retry', async (req, reply) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     const ok = await requeueDeadMessage(db, id);
-    if (!ok) return reply.status(409).send({ error: { code: 'NOT_DEAD', message: 'Only dead-lettered messages can be retried.' } });
+    if (!ok)
+      return reply
+        .status(409)
+        .send({ error: { code: 'NOT_DEAD', message: 'Only dead-lettered messages can be retried.' } });
     return { requeued: true };
   });
 
@@ -40,12 +43,28 @@ export function registerSystemRoutes(app: FastifyInstance, { db }: AppDeps) {
     const emails = await db
       .selectFrom('emails')
       .innerJoin('orders', 'orders.id', 'emails.order_id')
-      .select(['emails.id', 'emails.to_address', 'emails.subject', 'emails.sent_at', 'emails.html_body', 'emails.order_id', 'orders.order_number'])
+      .select([
+        'emails.id',
+        'emails.to_address',
+        'emails.subject',
+        'emails.sent_at',
+        'emails.html_body',
+        'emails.order_id',
+        'orders.order_number',
+      ])
       .orderBy('emails.sent_at', 'desc')
       .limit(50)
       .execute();
     return {
-      emails: emails.map((e) => ({ id: e.id, to: e.to_address, subject: e.subject, sentAt: e.sent_at, html: e.html_body, orderId: e.order_id, orderNumber: e.order_number })),
+      emails: emails.map((e) => ({
+        id: e.id,
+        to: e.to_address,
+        subject: e.subject,
+        sentAt: e.sent_at,
+        html: e.html_body,
+        orderId: e.order_id,
+        orderNumber: e.order_number,
+      })),
     };
   });
 
@@ -74,7 +93,13 @@ export function registerSystemRoutes(app: FastifyInstance, { db }: AppDeps) {
               discountPercent: k.discount_bps / 100,
               category: k.category,
               expired: k.expired,
-              status: k.redeemed_at ? 'used' : k.reserved_by_order_id ? 'reserved' : k.expired ? 'expired' : 'available',
+              status: k.redeemed_at
+                ? 'used'
+                : k.reserved_by_order_id
+                  ? 'reserved'
+                  : k.expired
+                    ? 'expired'
+                    : 'available',
             })),
         })),
       };

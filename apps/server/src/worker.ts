@@ -7,22 +7,38 @@ import { startWorker } from './worker/runner.js';
 
 // Expiry + outbox. Safe to run several instances.
 const log = {
-  info: (obj: object, msg?: string) => console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), ...obj, msg })),
+  info: (obj: object, msg?: string) =>
+    console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), ...obj, msg })),
   error: (obj: object, msg?: string) => {
     const { err, ...rest } = obj as { err?: unknown };
-    console.error(JSON.stringify({ level: 'error', time: new Date().toISOString(), ...rest, err: err instanceof Error ? err.message : err, msg }));
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        time: new Date().toISOString(),
+        ...rest,
+        err: err instanceof Error ? err.message : err,
+        msg,
+      }),
+    );
   },
 };
 
 const db = createDatabase(config.databaseUrl, 5);
 const worker = startWorker({
   db,
-  handlers: createOutboxHandlers({ db, email: new SimulatedEmailProvider(db), gateway: new SimulatedPaymentGateway(db) }),
+  handlers: createOutboxHandlers({
+    db,
+    email: new SimulatedEmailProvider(db),
+    gateway: new SimulatedPaymentGateway(db),
+  }),
   log,
   expiryIntervalMs: config.expiryPollIntervalMs,
   outboxIntervalMs: config.outboxPollIntervalMs,
 });
-log.info({ expiryIntervalMs: config.expiryPollIntervalMs, outboxIntervalMs: config.outboxPollIntervalMs }, 'worker started');
+log.info(
+  { expiryIntervalMs: config.expiryPollIntervalMs, outboxIntervalMs: config.outboxPollIntervalMs },
+  'worker started',
+);
 
 const shutdown = async (signal: string) => {
   log.info({ signal }, 'shutting down worker (finishing current batch)');

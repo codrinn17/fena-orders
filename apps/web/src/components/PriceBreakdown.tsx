@@ -39,10 +39,18 @@ export function PriceBreakdown(p: Props) {
                     {!!l.backorderedQuantity && <> · {l.backorderedQuantity} on backorder</>}
                   </div>
                 </td>
-                <td data-label="Unit" className="num">{m(l.unitPriceMinor)}</td>
-                <td data-label="Qty" className="num">{l.quantity}</td>
-                <td data-label="Discount" className="num">{l.discountMinor ? `−${m(l.discountMinor)}` : '—'}</td>
-                <td data-label="VAT" className="num">{m(l.vatMinor)}</td>
+                <td data-label="Unit" className="num">
+                  {m(l.unitPriceMinor)}
+                </td>
+                <td data-label="Qty" className="num">
+                  {l.quantity}
+                </td>
+                <td data-label="Discount" className="num">
+                  {l.discountMinor ? `−${m(l.discountMinor)}` : '—'}
+                </td>
+                <td data-label="VAT" className="num">
+                  {m(l.vatMinor)}
+                </td>
                 <td data-label="Total" className="num">
                   <strong>{m(l.totalMinor)}</strong>
                 </td>
@@ -57,7 +65,8 @@ export function PriceBreakdown(p: Props) {
         {p.coupon && (
           <>
             <dt>
-              Discount <code>{p.coupon.code}</code> ({p.coupon.discountPercent}%{p.coupon.category ? ` on ${p.coupon.category}` : ''})
+              Discount <code>{p.coupon.code}</code> ({p.coupon.discountPercent}%
+              {p.coupon.category ? ` on ${p.coupon.category}` : ''})
             </dt>
             <dd>−{m(p.discountMinor)}</dd>
           </>

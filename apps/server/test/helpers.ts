@@ -35,7 +35,14 @@ export class FakeEmailProvider implements EmailProvider {
     }
     const row = await this.db
       .insertInto('emails')
-      .values({ dedupe_key: message.dedupeKey, order_id: message.orderId, to_address: message.to, subject: message.subject, text_body: message.text, html_body: message.html })
+      .values({
+        dedupe_key: message.dedupeKey,
+        order_id: message.orderId,
+        to_address: message.to,
+        subject: message.subject,
+        text_body: message.text,
+        html_body: message.html,
+      })
       .onConflict((oc) => oc.column('dedupe_key').doNothing())
       .returning('id')
       .executeTakeFirst();
@@ -62,11 +69,19 @@ export function handlersWith(db: Database, email: EmailProvider, gateway: Paymen
 }
 
 export async function fastForwardPastExpiry(db: Database, orderId: string) {
-  await db.updateTable('orders').set({ expires_at: sql`now() - interval '1 second'` }).where('id', '=', orderId).execute();
+  await db
+    .updateTable('orders')
+    .set({ expires_at: sql`now() - interval '1 second'` })
+    .where('id', '=', orderId)
+    .execute();
 }
 
 export async function makeOutboxDue(db: Database) {
-  await db.updateTable('outbox_messages').set({ next_attempt_at: sql`now()` }).where('status', '=', 'pending').execute();
+  await db
+    .updateTable('outbox_messages')
+    .set({ next_attempt_at: sql`now()` })
+    .where('status', '=', 'pending')
+    .execute();
 }
 
 export const ALICE = 'alice@example.co.uk'; // GB, GBP

@@ -77,7 +77,10 @@ export function OrderDetailPage() {
       query.refetch();
     },
   });
-  const refund = useMutation({ mutationFn: () => api.refund(id), onSuccess: (o) => (setConfirmRefund(false), onDone(o)) });
+  const refund = useMutation({
+    mutationFn: () => api.refund(id),
+    onSuccess: (o) => (setConfirmRefund(false), onDone(o)),
+  });
 
   if (query.isPending) return <Loading />;
   if (query.error || !order) return <ErrorBox error={query.error ?? new Error('Order not found')} />;
@@ -137,17 +140,33 @@ export function OrderDetailPage() {
               <div className={`countdown ${secondsLeft < 60 ? 'urgent' : ''}`}>
                 {secondsLeft > 0 ? (
                   <>
-                    Pay within <strong>{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}</strong>
+                    Pay within{' '}
+                    <strong>
+                      {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+                    </strong>
                   </>
                 ) : (
                   'Payment window closed. Cancelling the order…'
                 )}
               </div>
             )}
-            {order.paymentStatus === 'paid' && <div className="alert alert-ok">Paid {dateTime(order.paidAt!)}. A confirmation email is on its way.</div>}
-            {order.paymentStatus === 'expired' && <div className="alert">This order was not paid within 10 minutes and was cancelled. Reserved stock and the coupon were released.</div>}
-            {order.paymentStatus === 'refund_pending' && <div className="alert alert-info">Refund of {m(order.totalMinor)} is being processed.</div>}
-            {order.paymentStatus === 'refunded' && <div className="alert alert-info">Refunded {m(order.totalMinor)} on {dateTime(order.refundedAt!)}.</div>}
+            {order.paymentStatus === 'paid' && (
+              <div className="alert alert-ok">Paid {dateTime(order.paidAt!)}. A confirmation email is on its way.</div>
+            )}
+            {order.paymentStatus === 'expired' && (
+              <div className="alert">
+                This order was not paid within 10 minutes and was cancelled. Reserved stock and the coupon were
+                released.
+              </div>
+            )}
+            {order.paymentStatus === 'refund_pending' && (
+              <div className="alert alert-info">Refund of {m(order.totalMinor)} is being processed.</div>
+            )}
+            {order.paymentStatus === 'refunded' && (
+              <div className="alert alert-info">
+                Refunded {m(order.totalMinor)} on {dateTime(order.refundedAt!)}.
+              </div>
+            )}
 
             {canPay && (
               <div className="actions">
@@ -183,7 +202,8 @@ export function OrderDetailPage() {
               <ul className="plain small">
                 {order.paymentAttempts.map((a) => (
                   <li key={a.id}>
-                    <Badge tone={a.outcome === 'succeeded' ? 'ok' : 'bad'}>{a.outcome}</Badge> {m(a.amountMinor)} · {dateTime(a.createdAt)}
+                    <Badge tone={a.outcome === 'succeeded' ? 'ok' : 'bad'}>{a.outcome}</Badge> {m(a.amountMinor)} ·{' '}
+                    {dateTime(a.createdAt)}
                     {a.failureReason && <span className="muted"> · {a.failureReason}</span>}
                   </li>
                 ))}
@@ -216,7 +236,10 @@ export function OrderDetailPage() {
             {order.emails.map((e) => (
               <details key={e.id} className="email">
                 <summary>
-                  {e.subject} <span className="muted small">→ {e.to} · {dateTime(e.sentAt)}</span>
+                  {e.subject}{' '}
+                  <span className="muted small">
+                    → {e.to} · {dateTime(e.sentAt)}
+                  </span>
                 </summary>
                 <iframe title={e.subject} sandbox="" srcDoc={e.html} />
               </details>

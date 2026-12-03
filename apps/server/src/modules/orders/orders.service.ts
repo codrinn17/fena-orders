@@ -24,10 +24,7 @@ export interface Quote {
 function mergeItems(items: OrderRequest['items']): { productId: string; quantity: number }[] {
   const merged = new Map<string, number>();
   for (const item of items) merged.set(item.productId, (merged.get(item.productId) ?? 0) + item.quantity);
-  // sorted so concurrent orders lock product rows in the same order (no deadlocks)
-  return [...merged.entries()].map(([productId, quantity]) => ({ productId, quantity })).sort((a, b) =>
-    a.productId < b.productId ? -1 : 1,
-  );
+  return [...merged.entries()].map(([productId, quantity]) => ({ productId, quantity }));
 }
 
 export async function findCustomerByEmail(exec: Executor, email: string): Promise<Customer | undefined> {
@@ -47,7 +44,11 @@ export async function buildQuote(exec: Executor, request: OrderRequest): Promise
   const productRows = await exec
     .selectFrom('products')
     .selectAll()
-    .where('id', 'in', items.map((i) => i.productId))
+    .where(
+      'id',
+      'in',
+      items.map((i) => i.productId),
+    )
     .execute();
   const products = new Map(productRows.map((p) => [p.id, p]));
 
@@ -76,7 +77,9 @@ export async function buildQuote(exec: Executor, request: OrderRequest): Promise
     if (!coupon) throw Errors.couponNotFound();
     if (coupon.expired) throw Errors.couponExpired();
     if (coupon.redeemed_at) throw Errors.couponAlreadyUsed();
-    if (coupon.reserved_by_order_id) throw Errors.couponInUse();
+    if (coupon.reserved_by_order_id && !(await isPastDeadline(exec, coupon.reserved_by_order_id))) {
+      throw Errors.couponInUse();
+    }
     const c = coupon;
     if (!pricingLines.some((l) => couponAppliesTo({ discountBps: c.discount_bps, category: c.category }, l.category))) {
       throw Errors.couponNotApplicable(c.category ?? 'any');
@@ -90,6 +93,19 @@ export async function buildQuote(exec: Executor, request: OrderRequest): Promise
     coupon ? { discountBps: coupon.discount_bps, category: coupon.category } : null,
   );
   return { customer, coupon, vatRateBps, pricing, products };
+}
+
+// A coupon held by an order whose payment window has closed is free again, even if the expiry job
+// hasn't swept that order yet. The job only releases the coupon if that order still holds it.
+async function isPastDeadline(exec: Executor, orderId: string): Promise<boolean> {
+  const row = await exec
+    .selectFrom('orders')
+    .select('id')
+    .where('id', '=', orderId)
+    .where('payment_status', 'in', ['pending', 'failed'])
+    .where('expires_at', '<=', sql<Date>`now()`)
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 function isUniqueViolation(error: unknown, constraint?: string): boolean {
@@ -142,23 +158,32 @@ export async function createOrder(
         .returning(['id'])
         .executeTakeFirstOrThrow();
 
-      for (const line of pricing.lines) {
-        const product = quote.products.get(line.productId)!;
+      // Lock product rows in id order so two concurrent orders can't deadlock each other.
+      const stockAfter = new Map<string, number>();
+      for (const line of [...pricing.lines].sort((a, b) => (a.productId < b.productId ? -1 : 1))) {
         // conditional update: if two orders race for the last unit, only one matches
         const reserved = await tx
           .updateTable('products')
           .set({ in_stock: sql`in_stock - ${line.quantity}` })
           .where('id', '=', line.productId)
-          .where((eb) =>
-            eb.or([eb('in_stock', '>=', line.quantity), eb('allow_selling_when_out_of_stock', '=', true)]),
-          )
+          .where((eb) => eb.or([eb('in_stock', '>=', line.quantity), eb('allow_selling_when_out_of_stock', '=', true)]))
           .returning(['in_stock'])
           .executeTakeFirst();
         if (!reserved) {
-          const current = await tx.selectFrom('products').select('in_stock').where('id', '=', line.productId).executeTakeFirst();
+          const product = quote.products.get(line.productId)!;
+          const current = await tx
+            .selectFrom('products')
+            .select('in_stock')
+            .where('id', '=', line.productId)
+            .executeTakeFirst();
           throw Errors.outOfStock(product.id, product.name, current?.in_stock ?? 0);
         }
+        stockAfter.set(line.productId, reserved.in_stock);
+      }
 
+      // Lines keep the order the customer added them in.
+      for (const line of pricing.lines) {
+        const product = quote.products.get(line.productId)!;
         await tx
           .insertInto('order_lines')
           .values({
@@ -173,7 +198,7 @@ export async function createOrder(
             net_minor: line.netMinor,
             vat_minor: line.vatMinor,
             total_minor: line.totalMinor,
-            backordered_quantity: Math.min(line.quantity, Math.max(0, -reserved.in_stock)),
+            backordered_quantity: Math.min(line.quantity, Math.max(0, -stockAfter.get(line.productId)!)),
           })
           .execute();
       }
@@ -183,7 +208,20 @@ export async function createOrder(
           .updateTable('discount_coupons')
           .set({ reserved_by_order_id: order.id })
           .where('id', '=', coupon.id)
-          .where('reserved_by_order_id', 'is', null)
+          .where((eb) =>
+            eb.or([
+              eb('reserved_by_order_id', 'is', null),
+              eb(
+                'reserved_by_order_id',
+                'in',
+                eb
+                  .selectFrom('orders')
+                  .select('orders.id')
+                  .where('payment_status', 'in', ['pending', 'failed'])
+                  .where('expires_at', '<=', sql<Date>`now()`),
+              ),
+            ]),
+          )
           .where('redeemed_at', 'is', null)
           .where('expired', '=', false)
           .returning(['id'])
@@ -215,4 +253,3 @@ function replay(existing: { id: string; customer_email: string }, request: Order
   }
   return { orderId: existing.id, created: false };
 }
-

@@ -58,9 +58,7 @@
       "orderCurrency": "GBP",
       "completedOrdersCount": 0,
       "abandonedOrdersCount": 0,
-      "discountCoupons": [
-        { "code": "FREEBIE", "expired": false, "discountPercentage": 100, "category": "electronics" }
-      ]
+      "discountCoupons": [{ "code": "FREEBIE", "expired": false, "discountPercentage": 100, "category": "electronics" }]
     }
   ],
   "products": [

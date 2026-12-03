@@ -18,9 +18,7 @@ export function App() {
           <NavLink to="/" end>
             Shop
           </NavLink>
-          <NavLink to="/checkout">
-            Cart{count > 0 && <span className="count">{count}</span>}
-          </NavLink>
+          <NavLink to="/checkout">Cart{count > 0 && <span className="count">{count}</span>}</NavLink>
           <NavLink to="/orders">Orders</NavLink>
           <NavLink to="/system" title="Background jobs, simulated mailbox and failure simulation">
             System

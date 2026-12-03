@@ -52,7 +52,9 @@ export async function dispatchOutbox(db: Database, handlers: OutboxHandlers, bat
       if (!handler) throw new Error(`No handler registered for outbox message type "${message.type}"`);
       await handler(message);
       await owned(
-        db.updateTable('outbox_messages').set({ status: 'done', processed_at: sql`now()`, locked_until: null, last_error: null }),
+        db
+          .updateTable('outbox_messages')
+          .set({ status: 'done', processed_at: sql`now()`, locked_until: null, last_error: null }),
       ).execute();
       result.processed++;
     } catch (error) {
@@ -61,11 +63,16 @@ export async function dispatchOutbox(db: Database, handlers: OutboxHandlers, bat
         await owned(
           db.updateTable('outbox_messages').set({ status: 'dead', locked_until: null, last_error: errorText }),
         ).execute();
-        await recordOrderEvent(db, message.aggregate_id, message.type === 'refund.requested' ? 'refund.failed' : 'email.failed', {
-          messageType: message.type,
-          attempts: message.attempts,
-          error: errorText,
-        }).catch(() => undefined);
+        await recordOrderEvent(
+          db,
+          message.aggregate_id,
+          message.type === 'refund.requested' ? 'refund.failed' : 'email.failed',
+          {
+            messageType: message.type,
+            attempts: message.attempts,
+            error: errorText,
+          },
+        ).catch(() => undefined);
         result.dead++;
       } else {
         const delay = retryDelaySeconds(message.attempts);

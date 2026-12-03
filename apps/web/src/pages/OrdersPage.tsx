@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { PaymentStatus } from '../api/types';
@@ -11,7 +11,8 @@ const statuses = Object.keys(paymentStatusLabel) as PaymentStatus[];
 export function OrdersPage() {
   const [email, setEmail] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | ''>('');
-  const filters = { email: email.trim(), paymentStatus };
+  const deferredEmail = useDeferredValue(email.trim());
+  const filters = { email: deferredEmail, paymentStatus };
 
   const orders = useInfiniteQuery({
     queryKey: ['orders', filters],
@@ -29,7 +30,12 @@ export function OrdersPage() {
       </div>
       <Card>
         <div className="filters">
-          <input type="search" placeholder="Filter by customer email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            type="search"
+            placeholder="Filter by customer email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
           <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus | '')}>
             <option value="">All payment statuses</option>
             {statuses.map((s) => (

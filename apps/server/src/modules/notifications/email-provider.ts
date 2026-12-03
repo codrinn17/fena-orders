@@ -18,7 +18,10 @@ export class TransientEmailError extends Error {}
 
 // Fake provider: "sent" emails land in the `emails` table. Failure rate is set from the System page.
 export class SimulatedEmailProvider implements EmailProvider {
-  constructor(private readonly db: Database, private readonly random: () => number = Math.random) {}
+  constructor(
+    private readonly db: Database,
+    private readonly random: () => number = Math.random,
+  ) {}
 
   async send(message: EmailMessage): Promise<{ delivered: boolean }> {
     const { emailFailureRate } = await getSimulationSettings(this.db);

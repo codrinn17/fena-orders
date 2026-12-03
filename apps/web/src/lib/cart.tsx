@@ -50,11 +50,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     add: (productId, quantity = 1) =>
       setItems((prev) => {
         const existing = prev.find((i) => i.productId === productId);
-        if (existing) return prev.map((i) => (i.productId === productId ? { ...i, quantity: Math.min(99, i.quantity + quantity) } : i));
+        if (existing)
+          return prev.map((i) =>
+            i.productId === productId ? { ...i, quantity: Math.min(99, i.quantity + quantity) } : i,
+          );
         return [...prev, { productId, quantity }];
       }),
     setQuantity: (productId, quantity) =>
-      setItems((prev) => prev.map((i) => (i.productId === productId ? { ...i, quantity: Math.max(1, Math.min(99, quantity)) } : i))),
+      setItems((prev) =>
+        prev.map((i) => (i.productId === productId ? { ...i, quantity: Math.max(1, Math.min(99, quantity)) } : i)),
+      ),
     remove: (productId) => setItems((prev) => prev.filter((i) => i.productId !== productId)),
     clear: () => setItems([]),
     count: items.reduce((a, i) => a + i.quantity, 0),

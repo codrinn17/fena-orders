@@ -2,7 +2,9 @@
   "name": "fena-orders",
   "private": true,
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
@@ -12,9 +14,12 @@
     "dev": "concurrently -n api,worker,web -c blue,magenta,green \"pnpm --filter server dev:api\" \"pnpm --filter server dev:worker\" \"pnpm --filter web dev\"",
     "test": "pnpm --filter server test",
     "typecheck": "pnpm -r typecheck",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.2"
   }
 }

@@ -1,7 +1,9 @@
 import type { Currency, OrderStatus, PaymentStatus } from '../api/types';
 
 export function money(minor: number, currency: Currency): string {
-  return new Intl.NumberFormat(currency === 'GBP' ? 'en-GB' : 'en-IE', { style: 'currency', currency }).format(minor / 100);
+  return new Intl.NumberFormat(currency === 'GBP' ? 'en-GB' : 'en-IE', { style: 'currency', currency }).format(
+    minor / 100,
+  );
 }
 
 export function dateTime(iso: string): string {

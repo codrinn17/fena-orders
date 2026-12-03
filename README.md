@@ -37,14 +37,14 @@ Then open http://localhost:5173.
 - **Seed data:** the brief says customers and products are provided, but they weren't attached to the PDF. `apps/server/src/db/seed-data.json` follows the brief's data structures exactly and covers the awkward cases. Swap in the real file, run `pnpm db:seed`, and it gets validated against the same schema.
 
 ```bash
-pnpm test         # 47 tests, unit + integration against a real Postgres (fena_test)
+pnpm test         # 50 tests, unit + integration against a real Postgres (fena_test)
 ```
 
 ## A quick tour
 
 1. **Shop.** The Walnut Bookshelf is sold out, the Velvet Sofa can be ordered while out of stock, and the 4K Monitor has no EUR price.
-2. **Cart.** Open *Demo accounts* and click `FURNITURE20` under Alice. Press *Review order*: the discount only hits the furniture, and VAT is 20% for GB, 23% for IE. Place the order.
-3. **Order page.** A 10-minute countdown starts. Fail a payment, then make one succeed. About a second later the worker sends the confirmation email, which shows up under *Emails* and in the timeline.
+2. **Cart.** Open _Demo accounts_ and click `FURNITURE20` under Alice. Press _Review order_: the discount only hits the furniture, and VAT is 20% for GB, 23% for IE. Place the order.
+3. **Order page.** A 10-minute countdown starts. Fail a payment, then make one succeed. About a second later the worker sends the confirmation email, which shows up under _Emails_ and in the timeline.
 4. **Refund.** The API accepts the request straight away. The worker processes it and sends a second email.
 5. **System page.** Set the email failure rate to 100% and pay another order. The payment goes through, and the email keeps retrying with backoff. Set the rate back to 0% and it gets delivered. Jobs that run out of attempts can be retried from here.
 6. **Expiry.** Leave an order unpaid. To see it without waiting 10 minutes, start with `PAYMENT_WINDOW_SECONDS=60 pnpm dev`.

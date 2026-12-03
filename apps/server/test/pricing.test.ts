@@ -64,9 +64,11 @@ describe('calculatePricing', () => {
       { productId: 'c', unitPriceMinor: 1, quantity: 1, category: 'furniture' as const },
     ];
     const r = calculatePricing(lines, 2300, { discountBps: 1250, category: null });
-    const sum = (k: 'subtotalMinor' | 'discountMinor' | 'vatMinor' | 'totalMinor') => r.lines.reduce((a, l) => a + l[k], 0);
+    const sum = (k: 'subtotalMinor' | 'discountMinor' | 'vatMinor' | 'totalMinor') =>
+      r.lines.reduce((a, l) => a + l[k], 0);
     expect(r.totalMinor).toBe(sum('totalMinor'));
     expect(r.totalMinor).toBe(r.subtotalMinor - r.discountMinor + r.vatMinor);
-    for (const v of [r.subtotalMinor, r.discountMinor, r.vatMinor, r.totalMinor]) expect(Number.isInteger(v)).toBe(true);
+    for (const v of [r.subtotalMinor, r.discountMinor, r.vatMinor, r.totalMinor])
+      expect(Number.isInteger(v)).toBe(true);
   });
 });

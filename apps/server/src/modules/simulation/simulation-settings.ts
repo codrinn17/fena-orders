@@ -17,7 +17,10 @@ export async function getSimulationSettings(exec: Executor): Promise<SimulationS
   return { ...DEFAULTS, ...(parsed.success ? parsed.data : {}) };
 }
 
-export async function updateSimulationSettings(exec: Executor, patch: Partial<SimulationSettings>): Promise<SimulationSettings> {
+export async function updateSimulationSettings(
+  exec: Executor,
+  patch: Partial<SimulationSettings>,
+): Promise<SimulationSettings> {
   const next = simulationSettingsSchema.parse({ ...(await getSimulationSettings(exec)), ...patch });
   await exec
     .insertInto('simulation_settings')

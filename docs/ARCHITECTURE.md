@@ -49,15 +49,15 @@ If any step fails, nothing is kept.
 
 ## What's real here and what isn't
 
-| Part | Locally | Before production |
-|---|---|---|
-| API, worker, web | Real. Separate processes, started together by `pnpm dev` | Separate container images, deployed and scaled separately |
-| PostgreSQL | Real (Docker) | Managed Postgres with backups, PITR, a replica and PgBouncer |
-| Expiry job | Real, polling every 5 s | Same |
-| Queue | Real, as a transactional outbox in Postgres | Same. Add a relay to SQS/Kafka only if volume demands it |
-| Payments | Simulated: success/failure buttons and a fake refund gateway | Stripe or Adyen, with signed webhooks as the only way an order becomes paid |
-| Email | Simulated: "sent" emails go into a table shown in the UI | SES or Postmark behind the same interface |
-| Auth, monitoring, rate limiting | Missing | See [PRODUCTION.md](PRODUCTION.md) |
+| Part                            | Locally                                                      | Before production                                                           |
+| ------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| API, worker, web                | Real. Separate processes, started together by `pnpm dev`     | Separate container images, deployed and scaled separately                   |
+| PostgreSQL                      | Real (Docker)                                                | Managed Postgres with backups, PITR, a replica and PgBouncer                |
+| Expiry job                      | Real, polling every 5 s                                      | Same                                                                        |
+| Queue                           | Real, as a transactional outbox in Postgres                  | Same. Add a relay to SQS/Kafka only if volume demands it                    |
+| Payments                        | Simulated: success/failure buttons and a fake refund gateway | Stripe or Adyen, with signed webhooks as the only way an order becomes paid |
+| Email                           | Simulated: "sent" emails go into a table shown in the UI     | SES or Postmark behind the same interface                                   |
+| Auth, monitoring, rate limiting | Missing                                                      | See [PRODUCTION.md](PRODUCTION.md)                                          |
 
 ## Why there's no separate message broker
 

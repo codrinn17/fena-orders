@@ -17,5 +17,8 @@ export async function recordOrderEvent(
   type: OrderEventType,
   data: Record<string, unknown> = {},
 ): Promise<void> {
-  await exec.insertInto('order_events').values({ order_id: orderId, type, data: JSON.stringify(data) }).execute();
+  await exec
+    .insertInto('order_events')
+    .values({ order_id: orderId, type, data: JSON.stringify(data) })
+    .execute();
 }

@@ -48,7 +48,15 @@ export function calculatePricing(
     const discountMinor = couponApplied ? applyBps(subtotalMinor, coupon.discountBps) : 0;
     const netMinor = subtotalMinor - discountMinor;
     const vatMinor = applyBps(netMinor, vatRateBps);
-    return { ...line, subtotalMinor, discountMinor, netMinor, vatMinor, totalMinor: netMinor + vatMinor, couponApplied };
+    return {
+      ...line,
+      subtotalMinor,
+      discountMinor,
+      netMinor,
+      vatMinor,
+      totalMinor: netMinor + vatMinor,
+      couponApplied,
+    };
   });
 
   const sum = (key: 'subtotalMinor' | 'discountMinor' | 'netMinor' | 'vatMinor' | 'totalMinor') =>

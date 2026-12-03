@@ -7,7 +7,10 @@ import { Badge, ErrorBox, Loading } from '../components/ui';
 import { useCart } from '../lib/cart';
 import { categoryLabel, money } from '../lib/format';
 
-const availabilityBadge: Record<Product['availability'], { tone: 'ok' | 'warn' | 'info' | 'bad'; label: (p: Product) => string }> = {
+const availabilityBadge: Record<
+  Product['availability'],
+  { tone: 'ok' | 'warn' | 'info' | 'bad'; label: (p: Product) => string }
+> = {
   in_stock: { tone: 'ok', label: () => 'In stock' },
   low_stock: { tone: 'warn', label: (p) => `Only ${p.inStock} left` },
   backorder: { tone: 'info', label: () => 'Made to order' },
@@ -57,7 +60,8 @@ export function ShopPage() {
                 <div>
                   {price !== null ? (
                     <>
-                      <span className="price">{money(price, cart.currency)}</span> <span className="muted small">+ VAT</span>
+                      <span className="price">{money(price, cart.currency)}</span>{' '}
+                      <span className="muted small">+ VAT</span>
                     </>
                   ) : (
                     <span className="muted small">Not sold in {cart.currency}</span>

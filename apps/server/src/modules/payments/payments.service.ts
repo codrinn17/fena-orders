@@ -67,7 +67,10 @@ export async function recordPaymentAttempt(
         .set({ payment_status: 'failed', updated_at: sql`now()` })
         .where('id', '=', orderId)
         .execute();
-      await recordOrderEvent(tx, orderId, 'payment.failed', { attemptId: attempt.id, reason: 'Card declined (simulated)' });
+      await recordOrderEvent(tx, orderId, 'payment.failed', {
+        attemptId: attempt.id,
+        reason: 'Card declined (simulated)',
+      });
       return { attemptId: attempt.id, outcome, replayed: false };
     }
 
@@ -77,7 +80,11 @@ export async function recordPaymentAttempt(
       .where('id', '=', orderId)
       .execute();
     if (order.coupon_id !== null) {
-      await tx.updateTable('discount_coupons').set({ redeemed_at: sql`now()` }).where('id', '=', order.coupon_id).execute();
+      await tx
+        .updateTable('discount_coupons')
+        .set({ redeemed_at: sql`now()` })
+        .where('id', '=', order.coupon_id)
+        .execute();
     }
     await tx
       .updateTable('customers')

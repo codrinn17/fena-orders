@@ -90,8 +90,21 @@ export interface OrderDetail extends OrderSummary {
   expiredAt: string | null;
   refundedAt: string | null;
   lines: PriceLine[];
-  paymentAttempts: { id: string; outcome: 'succeeded' | 'failed'; amountMinor: number; failureReason: string | null; createdAt: string }[];
-  refund: { id: string; status: 'pending' | 'succeeded'; amountMinor: number; providerReference: string | null; requestedAt: string; completedAt: string | null } | null;
+  paymentAttempts: {
+    id: string;
+    outcome: 'succeeded' | 'failed';
+    amountMinor: number;
+    failureReason: string | null;
+    createdAt: string;
+  }[];
+  refund: {
+    id: string;
+    status: 'pending' | 'succeeded';
+    amountMinor: number;
+    providerReference: string | null;
+    requestedAt: string;
+    completedAt: string | null;
+  } | null;
   timeline: { type: string; data: Record<string, unknown>; at: string }[];
   emails: { id: string; subject: string; to: string; sentAt: string; html: string }[];
   backgroundJobs: BackgroundJob[];
@@ -125,5 +138,10 @@ export interface DemoCustomer {
   orderCurrency: Currency;
   completedOrdersCount: number;
   abandonedOrdersCount: number;
-  coupons: { code: string; discountPercent: number; category: Category; status: 'available' | 'reserved' | 'used' | 'expired' }[];
+  coupons: {
+    code: string;
+    discountPercent: number;
+    category: Category;
+    status: 'available' | 'reserved' | 'used' | 'expired';
+  }[];
 }

@@ -75,14 +75,24 @@ export function CheckoutPage() {
                 <li key={item.productId}>
                   <div>
                     <strong>{p?.name ?? item.productId}</strong>
-                    <div className="muted small">{price != null ? `${money(price, cart.currency)} each + VAT` : `Not sold in ${cart.currency}`}</div>
+                    <div className="muted small">
+                      {price != null ? `${money(price, cart.currency)} each + VAT` : `Not sold in ${cart.currency}`}
+                    </div>
                   </div>
                   <div className="qty">
-                    <button aria-label="Decrease" onClick={() => cart.setQuantity(item.productId, item.quantity - 1)} disabled={item.quantity <= 1}>
+                    <button
+                      aria-label="Decrease"
+                      onClick={() => cart.setQuantity(item.productId, item.quantity - 1)}
+                      disabled={item.quantity <= 1}
+                    >
                       −
                     </button>
                     <span>{item.quantity}</span>
-                    <button aria-label="Increase" onClick={() => cart.setQuantity(item.productId, item.quantity + 1)} disabled={item.quantity >= max}>
+                    <button
+                      aria-label="Increase"
+                      onClick={() => cart.setQuantity(item.productId, item.quantity + 1)}
+                      disabled={item.quantity >= max}
+                    >
                       +
                     </button>
                     <button className="link danger" onClick={() => cart.remove(item.productId)}>
@@ -99,11 +109,22 @@ export function CheckoutPage() {
           <form onSubmit={onReview} className="form">
             <label>
               Email address
-              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+              />
             </label>
             <label>
               Discount coupon <span className="muted">(optional)</span>
-              <input value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} placeholder="e.g. WELCOME10" />
+              <input
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="e.g. WELCOME10"
+              />
             </label>
             <button className="btn" type="submit" disabled={review.isPending || !email}>
               {review.isPending ? 'Calculating…' : 'Review order'}
@@ -150,18 +171,27 @@ export function CheckoutPage() {
       </div>
 
       <Card title="3. Review & place order">
-        {!quote && <p className="muted">Enter your email and press “Review order” to see the final price in your account currency, including VAT.</p>}
+        {!quote && (
+          <p className="muted">
+            Enter your email and press “Review order” to see the final price in your account currency, including VAT.
+          </p>
+        )}
         {quote && (
           <>
             <p className="small">
-              Ordering as <strong>{quote.customer.name}</strong> · delivery to <strong>{quote.customer.deliveryCountry === 'GB' ? 'United Kingdom' : 'Ireland'}</strong> · paying in{' '}
+              Ordering as <strong>{quote.customer.name}</strong> · delivery to{' '}
+              <strong>{quote.customer.deliveryCountry === 'GB' ? 'United Kingdom' : 'Ireland'}</strong> · paying in{' '}
               <strong>{quote.currency}</strong>
             </p>
             {quote.currency !== cart.currency && (
-              <div className="alert alert-info small">Your account pays in {quote.currency}, so prices are shown in {quote.currency} here.</div>
+              <div className="alert alert-info small">
+                Your account pays in {quote.currency}, so prices are shown in {quote.currency} here.
+              </div>
             )}
             <PriceBreakdown {...quote} />
-            <p className="muted small">After placing the order you have 10 minutes to pay; unpaid orders are cancelled automatically.</p>
+            <p className="muted small">
+              After placing the order you have 10 minutes to pay; unpaid orders are cancelled automatically.
+            </p>
             <button className="btn btn-primary btn-block" disabled={place.isPending} onClick={() => place.mutate()}>
               {place.isPending ? 'Placing order…' : `Place order · ${money(quote.totalMinor, quote.currency)}`}
             </button>

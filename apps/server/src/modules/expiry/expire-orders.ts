@@ -55,7 +55,9 @@ export async function expireDueOrders(db: Database, maxOrders = 100): Promise<st
         .set({ abandoned_orders_count: sql`abandoned_orders_count + 1` })
         .where('id', '=', order.customer_id)
         .execute();
-      await recordOrderEvent(tx, order.id, 'order.expired', { reason: 'No successful payment within the payment window' });
+      await recordOrderEvent(tx, order.id, 'order.expired', {
+        reason: 'No successful payment within the payment window',
+      });
       return order.id;
     });
     if (!orderId) break;
