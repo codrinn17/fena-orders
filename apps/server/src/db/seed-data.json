@@ -1,0 +1,158 @@
+{
+  "_note": "Same shape as the existing Customer / Product data structures from the brief (camelCase). The brief's initial data was not attached, so this is a representative dataset covering the business edge cases. Replace this file with the real data and run `pnpm db:seed`.",
+  "customers": [
+    {
+      "id": "cus_alice",
+      "name": "Alice Morgan",
+      "email": "alice@example.co.uk",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 4,
+      "abandonedOrdersCount": 1,
+      "discountCoupons": [
+        { "code": "WELCOME10", "expired": false, "discountPercentage": 10, "category": null },
+        { "code": "FURNITURE20", "expired": false, "discountPercentage": 20, "category": "furniture" },
+        { "code": "SUMMER15", "expired": true, "discountPercentage": 15, "category": null }
+      ]
+    },
+    {
+      "id": "cus_brian",
+      "name": "Brian O'Neill",
+      "email": "brian@example.ie",
+      "deliveryCountry": "IE",
+      "orderCurrency": "EUR",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": [
+        { "code": "TECH15", "expired": false, "discountPercentage": 15, "category": "electronics" },
+        { "code": "HALF12", "expired": false, "discountPercentage": 12.5, "category": null }
+      ]
+    },
+    {
+      "id": "cus_chloe",
+      "name": "Chloe Davies",
+      "email": "chloe@example.co.uk",
+      "deliveryCountry": "GB",
+      "orderCurrency": "EUR",
+      "completedOrdersCount": 1,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": []
+    },
+    {
+      "id": "cus_dara",
+      "name": "Dara Kelly",
+      "email": "dara@example.ie",
+      "deliveryCountry": "IE",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 2,
+      "abandonedOrdersCount": 3,
+      "discountCoupons": [
+        { "code": "FURNITURE20", "expired": false, "discountPercentage": 20, "category": "furniture" }
+      ]
+    },
+    {
+      "id": "cus_evan",
+      "name": "Evan Price",
+      "email": "evan@example.co.uk",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": [
+        { "code": "FREEBIE", "expired": false, "discountPercentage": 100, "category": "electronics" }
+      ]
+    }
+  ],
+  "products": [
+    {
+      "id": "prod_oak_desk",
+      "name": "Oak Writing Desk",
+      "shortDescription": "Solid oak desk, 120 × 60 cm.",
+      "inStock": 5,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 24900, "eurMinor": 28900 }
+    },
+    {
+      "id": "prod_ergo_chair",
+      "name": "Ergonomic Chair",
+      "shortDescription": "Adjustable lumbar support. Only one left.",
+      "inStock": 1,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 12999, "eurMinor": 14999 }
+    },
+    {
+      "id": "prod_velvet_sofa",
+      "name": "Velvet Sofa",
+      "shortDescription": "Three-seater. Made to order – can be bought while out of stock.",
+      "inStock": 0,
+      "allowSellingWhenOutOfStock": true,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 89900, "eurMinor": 104900 }
+    },
+    {
+      "id": "prod_bookshelf",
+      "name": "Walnut Bookshelf",
+      "shortDescription": "Five shelves. Currently sold out.",
+      "inStock": 0,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 18900, "eurMinor": 21900 }
+    },
+    {
+      "id": "prod_headphones",
+      "name": "Wireless Headphones",
+      "shortDescription": "Noise cancelling, 30h battery.",
+      "inStock": 20,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 14900, "eurMinor": 16900 }
+    },
+    {
+      "id": "prod_monitor",
+      "name": "27\" 4K Monitor",
+      "shortDescription": "UK stock only – no EUR price yet.",
+      "inStock": 8,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 32900 }
+    },
+    {
+      "id": "prod_keyboard",
+      "name": "Mechanical Keyboard",
+      "shortDescription": "Irish layout – EUR price only.",
+      "inStock": 10,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "eurMinor": 8999 }
+    },
+    {
+      "id": "prod_desk_lamp",
+      "name": "Desk Lamp",
+      "shortDescription": "Uncategorised item – only general coupons apply.",
+      "inStock": 50,
+      "allowSellingWhenOutOfStock": false,
+      "category": null,
+      "priceList": { "gbpMinor": 3499, "eurMinor": 3999 }
+    },
+    {
+      "id": "prod_usb_cable",
+      "name": "USB-C Cable",
+      "shortDescription": "1 m braided cable.",
+      "inStock": 200,
+      "allowSellingWhenOutOfStock": false,
+      "category": null,
+      "priceList": { "gbpMinor": 999, "eurMinor": 1199 }
+    },
+    {
+      "id": "prod_smart_tv",
+      "name": "55\" Smart TV",
+      "shortDescription": "OLED panel.",
+      "inStock": 3,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 79900, "eurMinor": 92900 }
+    }
+  ]
+}
